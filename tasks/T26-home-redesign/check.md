@@ -212,3 +212,6 @@ Commit 3109d7f90 against 86794fa36, checked 2026-12-16. No emulator and no phone
 
 ## Owner's phone list
 Steps 1-9 and 11 read well. Step 10 was on hold until finding 1 was fixed (now fixed). No owner design questions.
+
+## Build 40 (phone fixes)
+PASS at 2ca317a5e (second look after three fixes: Home from the search layer, badges on app results, old-red rows). Nit on double shading fixed after it.

@@ -30,7 +30,7 @@ fun GuardedPreference(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraSmall)
-            .background(Color.Black.copy(alpha = 0.18f))
+            .background(if (locked) Color.Black.copy(alpha = 0.18f) else Color.Transparent)
     ) {
         if (locked) {
             Banner(

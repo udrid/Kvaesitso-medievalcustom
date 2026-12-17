@@ -42,7 +42,8 @@ fun PreferenceWithSwitch(
                 icon = icon,
                 enabled = enabled,
                 onClick = onClick,
-                iconPadding = iconPadding
+                iconPadding = iconPadding,
+                containerColor = Color.Transparent,
             )
         }
         Box(
