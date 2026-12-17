@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -30,13 +32,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.mm20.launcher2.oraclebridge.Bill
+import de.mm20.launcher2.oraclebridge.BillPayment
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -185,28 +187,22 @@ internal fun TreasuryAccountsDialog(t: TreasuryState, onClose: () -> Unit) {
 /** A bill with the next day it falls on. */
 internal class DueBill(val bill: Bill, val day: LocalDate)
 
-/** Bills from [today] on, soonest first. A monthly bill whose date has passed moves on to its next month. */
-internal fun billsAhead(bills: List<Bill>, today: LocalDate): List<DueBill> = bills.mapNotNull { b ->
-    val first = try {
-        LocalDate.parse(b.due)
-    } catch (e: DateTimeParseException) {
-        Log.e("medieval", "Treasury: a bill has a bad date (${e.javaClass.simpleName})")
-        return@mapNotNull null
-    }
-    var day = first
-    if (b.monthly && day < today) {
-        // counted from the first date, so a bill on the 31st does not drift to the 28th for good
-        var n = ChronoUnit.MONTHS.between(first, today)
-        day = first.plusMonths(n)
-        while (day < today) day = first.plusMonths(++n)
-    }
-    if (day < today) null else DueBill(b, day)
+/** Unpaid bills from [today] on, soonest first. A monthly bill that is paid or whose date has passed moves on to its next month. */
+internal fun billsAhead(bills: List<Bill>, today: LocalDate, payments: List<BillPayment> = emptyList()): List<DueBill> = bills.mapNotNull { b ->
+    // far enough for a bill that starts later and for one that is paid some months ahead
+    billDays(b, today, today.plusYears(1)).firstOrNull { !isPaid(payments, b, it) }?.let { DueBill(b, it) }
+}.sortedBy { it.day }
+
+/** Bills whose date went by in the last [days] days without a payment being seen, oldest first. */
+internal fun billsMissed(bills: List<Bill>, today: LocalDate, payments: List<BillPayment>, days: Long = 20): List<DueBill> = bills.flatMap { b ->
+    billDays(b, today.minusDays(days), today.minusDays(1)).filter { !isPaid(payments, b, it) }.map { DueBill(b, it) }
 }.sortedBy { it.day }
 
 /** "today", "tomorrow", "Saturday" within a week, else "Jan 13". */
 internal fun dueWhen(day: LocalDate, today: LocalDate): String = when (ChronoUnit.DAYS.between(today, day)) {
     0L -> "today"
     1L -> "tomorrow"
+    -1L -> "yesterday"
     in 2L..6L -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
     else -> day.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))
 }
@@ -219,31 +215,61 @@ internal fun billAmount(b: Bill): String {
     return (if (b.about) "~" else "") + f.format(a)
 }
 
+/** Bills ahead, the ones that went by without a payment being seen, and the ones paid lately (with a way back). */
 @Composable
-internal fun BillsDialog(due: List<DueBill>, today: LocalDate, onClose: () -> Unit) {
+internal fun BillsDialog(bills: List<Bill>, payments: List<BillPayment>, today: LocalDate, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val ahead = remember(bills, payments, today) { billsAhead(bills, today, payments) }
+    val missed = remember(bills, payments, today) { billsMissed(bills, today, payments) }
+    val lately = remember(payments, today) {
+        payments.filter { !it.undone && it.on >= today.minusDays(30).toString() }.sortedByDescending { it.on }
+    }
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("Bills ahead") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                due.forEach { d ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(d.bill.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Medieval.TextBright)
-                            Text(
-                                dueWhen(d.day, today).replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Text(billAmount(d.bill), color = Medieval.Gold)
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (missed.isNotEmpty()) {
+                    BillHeading("No payment seen")
+                    missed.forEach { d ->
+                        BillRow(d.bill.name, "Was due ${dueWhen(d.day, today)}", billAmount(d.bill), "Paid") { BillWatch.mark(context, d.bill, d.day, today) }
+                    }
+                    BillHeading("Ahead")
+                }
+                ahead.forEach { d ->
+                    BillRow(d.bill.name, dueWhen(d.day, today).replaceFirstChar { it.uppercase() }, billAmount(d.bill), "Paid") {
+                        BillWatch.mark(context, d.bill, d.day, today)
+                    }
+                }
+                if (lately.isNotEmpty()) {
+                    BillHeading("Paid lately")
+                    lately.forEach { p ->
+                        BillRow(p.name, "${p.how}, ${dueWhen(LocalDate.parse(p.on), today)}", "", "Undo") { BillWatch.undo(context, p) }
                     }
                 }
                 Text(
-                    "These are dates to watch. The launcher can't tell when a bill has been paid.",
-                    style = MaterialTheme.typography.bodySmall,
+                    "Your phone marks a bill as paid when a payment notice arrives or the payment shows at your bank. " +
+                        "Bills someone else pays may need a tap.",
+                    Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
     )
+}
+
+@Composable
+private fun BillHeading(text: String) =
+    Text(text, Modifier.padding(top = 6.dp), color = Medieval.Gold, style = MaterialTheme.typography.titleSmall)
+
+@Composable
+private fun BillRow(name: String, detail: String, amount: String, action: String, onAction: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Medieval.TextBright)
+            Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+        }
+        if (amount.isNotEmpty()) Text(amount, color = Medieval.Gold)
+        TextButton(onClick = onAction) { Text(action) }
+    }
 }

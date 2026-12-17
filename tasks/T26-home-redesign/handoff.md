@@ -30,3 +30,15 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
 - Battery and smoothness. No new animation was added; the full-screen grain layer was removed from Home.
 - Why pasting misbehaves elsewhere on the phone. The Paste button only avoids it here.
 - The keyboard theme inside FUTO Keyboard.
+
+## Second round (owner, 2026-12-16): no border, rustic instead of clean, living weather, bills that notice payments
+- **Border gone**: no gold frame or brass corners; header, shields, Treasury and page use the full width.
+- **Materials** (`assets/rustic.html` + `rustic.ps1`, replaces `make.js` and `medieval_leather.png`): greyscale pictures tinted
+  by the palette. One whole hide (mirrored where it runs out), a stitched dark hide page, forged shields, a struck coin,
+  a beaten ring round the orb, duller wax.
+- **Weather**: `SkyWindow.kt`. The woodcut scene is back in portrait (replaces the planet medallion there), moves like before.
+  A tap sends a gust and opens "The skies"; touching an hour turns the scene into that hour. All weather kinds have a scene now.
+- **Bills** (`BillWatch.kt`, `BillStore.payments`): paid when a payment notice names the bill, or when a SimpleFIN transaction
+  (last 14 days, read and not kept) does. Late payments go to the late bill; the same payment seen twice counts once.
+  Manual "Paid" and "Undo" in the bill list. New optional fields in `POST /bills`: `also` (payee names), `paidOn`.
+- NOT verified: real notices and real bank transactions, the look on the phone, smoothness and battery.

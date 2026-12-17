@@ -84,6 +84,7 @@ class MedievalHomeVM : ViewModel(), KoinComponent {
 
     init {
         GestureDefaults.applyOnce(appContext, gestureSettings)
+        BillWatch.start(appContext, notificationRepository.notifications)
         viewModelScope.launch {
             weatherRepository.getDailyForecasts().collectLatest { days ->
                 val now = System.currentTimeMillis()

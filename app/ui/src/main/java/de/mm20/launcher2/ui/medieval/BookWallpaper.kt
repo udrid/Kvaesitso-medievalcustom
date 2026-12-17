@@ -69,16 +69,19 @@ private fun keepOldWallpaper(context: Context, wm: WallpaperManager): Boolean {
     }
 }
 
-/** The leather of Home as a picture: same tile, same tint, light a third of the way down, darker at the edges. */
+/** The leather of Home as a picture: same hide, same tint, light a third of the way down, darker at the edges. */
 internal fun leatherPicture(context: Context, w: Int, h: Int): Bitmap {
     val tile = BitmapFactory.decodeResource(
-        context.resources, R.drawable.medieval_leather, BitmapFactory.Options().apply { inScaled = false },
+        context.resources, R.drawable.rustic_cover, BitmapFactory.Options().apply { inScaled = false },
     )
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     val paint = Paint().apply {
-        shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-        colorFilter = PorterDuffColorFilter(Book.Leather.toArgb(), PorterDuff.Mode.MULTIPLY)
+        shader = BitmapShader(tile, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR).apply {
+            val k = hideScale(tile.width, w.toFloat(), h.toFloat())
+            setLocalMatrix(android.graphics.Matrix().apply { setScale(k, k) })
+        }
+        colorFilter = PorterDuffColorFilter(Book.hide.toArgb(), PorterDuff.Mode.MULTIPLY)
     }
     canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
     fun black(a: Float) = (a * 255).toInt() shl 24
@@ -86,7 +89,7 @@ internal fun leatherPicture(context: Context, w: Int, h: Int): Bitmap {
         isDither = true
         shader = RadialGradient(
             w / 2f, h * 0.39f, h * 0.52f,
-            intArrayOf(black(0.3f), black(0.45f), black(0.7f), black(0.87f)), floatArrayOf(0f, 0.3f, 0.6f, 1f),
+            intArrayOf(black(0.2f), black(0.32f), black(0.56f), black(0.78f)), floatArrayOf(0f, 0.3f, 0.6f, 1f),
             Shader.TileMode.CLAMP,
         )
     })

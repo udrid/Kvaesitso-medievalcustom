@@ -17,6 +17,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
+import java.time.Instant
+import java.time.ZoneId
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -70,6 +72,9 @@ object TreasuryData {
     private const val KeyAlias = "deliverance_treasury"
     private const val StaleMs = 6 * 60 * 60 * 1000L
     private const val RetryMs = 60 * 60 * 1000L
+
+    /** How far back the bank's transactions are read to see which bills are paid. They are looked at and not kept. */
+    private const val LookBackDays = 14L
 
     private val _state = MutableStateFlow(TreasuryState())
     val state: StateFlow<TreasuryState> = _state
@@ -180,7 +185,7 @@ object TreasuryData {
         try {
             val access = URL(decrypt(enc))
             val userInfo = access.userInfo ?: throw IllegalStateException("access URL has no credentials")
-            val base = URL(access.protocol, access.host, access.port, access.path.trimEnd('/') + "/accounts?balances-only=1&version=2")
+            val base = URL(access.protocol, access.host, access.port, access.path.trimEnd('/') + "/accounts?version=2&pending=1&start-date=${started / 1000 - LookBackDays * 86_400}")
             val conn = (base.openConnection() as HttpURLConnection).apply {
                 setRequestProperty("Authorization", "Basic " + Base64.encodeToString(userInfo.toByteArray(), Base64.NO_WRAP))
                 connectTimeout = 15000; readTimeout = 30000
@@ -200,9 +205,11 @@ object TreasuryData {
             }
             val skipped = p.getStringSet(KeySkipped, null).orEmpty()
             val list = mutableListOf<TreasuryAccount>()
+            val paid = mutableListOf<PaymentSign>()
             for (i in 0 until (accounts?.length() ?: 0)) {
                 val a = accounts!!.getJSONObject(i)
                 val bal = a.optString("balance").toDoubleOrNull() ?: continue
+                paid += paymentSigns(a.optJSONArray("transactions"), started)
                 val bank = banks[a.optString("conn_id")] ?: a.optJSONObject("org")?.optString("name").orEmpty()
                 val id = a.optString("conn_id") + "/" + a.optString("id")
                 list += TreasuryAccount(id, a.optString("name").ifBlank { "Account ${i + 1}" }, bank, bal, id !in skipped)
@@ -220,11 +227,22 @@ object TreasuryData {
             p.edit().putString(KeyAccounts, saved.toString()).putString(KeyNet, net.toString()).putString(KeyDebt, debt.toString())
                 .putString(KeyDebtStart, maxOf(start, debt).toString()).putLong(KeyUpdated, now).apply()
             _state.value = TreasuryState(true, net, debt, maxOf(start, debt), now, err, list)
+            BillWatch.credit(c, paid)
         } catch (e: Exception) {
             Log.e("medieval", "treasury refresh failed (${e.javaClass.simpleName})")
             if (p.getString(KeyAccess, null) == enc) _state.value = _state.value.copy(error = "Could not refresh")
         }
     }
+
+    /** Money that went out, with the words the bank gives it. A pending payment counts: it has been made. */
+    internal fun paymentSigns(transactions: JSONArray?, nowMs: Long): List<PaymentSign> =
+        (0 until (transactions?.length() ?: 0)).mapNotNull { i ->
+            val t = transactions!!.optJSONObject(i) ?: return@mapNotNull null
+            val amount = t.optString("amount").toDoubleOrNull()?.takeIf { it < 0 } ?: return@mapNotNull null
+            val at = t.optLong("transacted_at").takeIf { it > 0 } ?: t.optLong("posted").takeIf { it > 0 } ?: (nowMs / 1000)
+            val words = listOf("payee", "description", "memo").map { t.optString(it) }.filter { it.isNotBlank() }.joinToString(" . ")
+            PaymentSign(words, Instant.ofEpochSecond(at).atZone(ZoneId.systemDefault()).toLocalDate(), "Seen at your bank", -amount)
+        }
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

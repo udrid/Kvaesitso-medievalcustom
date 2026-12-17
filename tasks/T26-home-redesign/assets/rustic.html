@@ -1,0 +1,92 @@
+<!doctype html><meta charset="utf-8">
+<!-- T27 rustic materials, all greyscale; the app tints them with the chosen palette. rustic.ps1 photographs one at a time (?s=name). -->
+<style>html,body{margin:0;background:transparent;overflow:hidden}svg{display:none;position:absolute;left:0;top:0}</style>
+<svg width="0" height="0" style="display:block"><defs>
+  <!-- old hide: pebbled grain, long creases, stains and rubbed spots -->
+  <filter id="hide" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+    <feTurbulence type="turbulence" baseFrequency=".42 .44" numOctaves="3" seed="8" result="g"/>
+    <feTurbulence type="turbulence" baseFrequency=".021 .013" numOctaves="4" seed="31" result="c"/>
+    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.1 0 0 0 0" result="ga"/>
+    <feColorMatrix in="c" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0" result="ca"/>
+    <feComposite in="ga" in2="ca" operator="arithmetic" k1="0" k2=".3" k3=".95" k4="0" result="h"/>
+    <feDiffuseLighting in="h" surfaceScale="3.6" diffuseConstant="1.18" lighting-color="#fff" result="lit"><feDistantLight azimuth="250" elevation="52"/></feDiffuseLighting>
+    <feTurbulence type="fractalNoise" baseFrequency=".0075 .006" numOctaves="4" seed="5" result="s"/>
+    <feColorMatrix in="s" type="matrix" values="1.3 0 0 0 .06  1.3 0 0 0 .06  1.3 0 0 0 .06  0 0 0 0 1" result="stain"/>
+    <feBlend in="lit" in2="stain" mode="multiply" result="m"/>
+    <feComposite in="m" in2="lit" operator="arithmetic" k1="0" k2=".72" k3=".36" k4="-.06"/>
+    <feColorMatrix type="saturate" values="0"/>
+  </filter>
+  <!-- beaten metal: dents, pits and a worn bright edge -->
+  <filter id="iron" x="-.1" y="-.1" width="1.2" height="1.2" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="3" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="3.4" xChannelSelector="R" yChannelSelector="G" result="shape"/>
+    <feColorMatrix in="shape" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="a"/>
+    <feGaussianBlur in="a" stdDeviation="1.5" result="bev"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".085" numOctaves="3" seed="12" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.3 0 0 0 -.1" result="na"/>
+    <feComposite in="bev" in2="na" operator="arithmetic" k1=".3" k2=".7" k3="0" k4="0" result="hgt"/>
+    <feDiffuseLighting in="hgt" surfaceScale="5.5" diffuseConstant=".86" lighting-color="#fff" result="d0"><feDistantLight azimuth="235" elevation="42"/></feDiffuseLighting>
+    <feSpecularLighting in="hgt" surfaceScale="5.5" specularConstant=".75" specularExponent="16" lighting-color="#fff" result="sp"><feDistantLight azimuth="235" elevation="48"/></feSpecularLighting>
+    <feComposite in="d0" in2="sp" operator="arithmetic" k1="0" k2=".82" k3=".6" k4="0" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="40" result="p"/>
+    <feColorMatrix in="p" type="matrix" values="1.7 0 0 0 -.18 1.7 0 0 0 -.18 1.7 0 0 0 -.18 0 0 0 0 1" result="pat"/>
+    <feBlend in="d" in2="pat" mode="multiply" result="dp"/>
+    <feComposite in="dp" in2="d" operator="arithmetic" k1="0" k2=".7" k3=".42" k4="0" result="o"/>
+    <feComposite in="o" in2="a" operator="in"/>
+  </filter>
+  <!-- cut hide patch with an uneven edge -->
+  <filter id="patch" x="-.05" y="-.05" width="1.1" height="1.1" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".028" numOctaves="4" seed="17" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="11" xChannelSelector="R" yChannelSelector="G" result="shape"/>
+    <feColorMatrix in="shape" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="a"/>
+    <feGaussianBlur in="a" stdDeviation="2.2" result="bev"/>
+    <feTurbulence type="turbulence" baseFrequency=".3 .34" numOctaves="3" seed="9" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 0" result="na"/>
+    <feComposite in="bev" in2="na" operator="arithmetic" k1=".3" k2=".8" k3="0" k4="0" result="hgt"/>
+    <feDiffuseLighting in="hgt" surfaceScale="5" diffuseConstant="1.1" lighting-color="#fff" result="d"><feDistantLight azimuth="250" elevation="50"/></feDiffuseLighting>
+    <feTurbulence type="fractalNoise" baseFrequency=".012 .02" numOctaves="4" seed="23" result="s"/>
+    <feColorMatrix in="s" type="matrix" values="1.5 0 0 0 -.05 1.5 0 0 0 -.05 1.5 0 0 0 -.05 0 0 0 0 1" result="st"/>
+    <feBlend in="d" in2="st" mode="multiply" result="o"/>
+    <feComposite in="o" in2="a" operator="in"/>
+  </filter>
+  <filter id="soft" x="-.3" y="-.3" width="1.6" height="1.6"><feGaussianBlur stdDeviation="3"/></filter>
+</defs></svg>
+
+<!-- 390 x 844: the whole cover in one piece, so nothing repeats -->
+<svg id="cover" width="390" height="844"><rect x="-8" y="-8" width="406" height="860" filter="url(#hide)"/>
+  <g fill="none" stroke-linecap="round" id="scratches"></g></svg>
+
+<!-- 378 x 250: the hide patch the page is written on, sewn down with waxed thread -->
+<svg id="page" width="378" height="250">
+  <rect x="11" y="13" width="356" height="226" rx="3" fill="#000" opacity=".75" filter="url(#soft)"/>
+  <rect x="12" y="11" width="354" height="226" rx="2" fill="#fff" filter="url(#patch)"/>
+</svg>
+
+<!-- 70 x 80: forged heater shield. rim and face are separate so they can be tinted differently -->
+<svg id="rim" width="70" height="80"><g filter="url(#iron)" fill="#fff">
+  <path fill-rule="evenodd" d="M35 4L65 14V42C65 60 50 71 35 76C20 71 5 60 5 42V14ZM35 9.6L10 17.8V42C10 56.500 22.500 66 35 70.600C47.500 66 60 56.500 60 42V17.800Z"/>
+  <circle cx="35" cy="7.500" r="3.100"/><circle cx="62" cy="17" r="3"/><circle cx="8" cy="17" r="3"/><circle cx="35" cy="72.500" r="3"/><circle cx="59" cy="53" r="2.700"/><circle cx="11" cy="53" r="2.700"/></g></svg>
+<svg id="face" width="70" height="80"><g filter="url(#patch)"><path fill="#fff" d="M35 7L62 16V42C62 58 49 68.500 35 73.500C21 68.500 8 58 8 42V16Z"/></g></svg>
+
+<!-- 46 x 46: a struck coin, not quite round -->
+<svg id="coin" width="46" height="46"><g filter="url(#iron)"><path fill="#fff" d="M23 2.600C30 2 36.500 5.200 40.200 10.800C44.200 16.600 44.400 25 41.600 31C38.200 38.600 31.400 43.400 23.200 43.400C14.600 43.600 7.600 39 4.400 31.400C1.600 24.600 2.200 16.400 6.600 10.600C10.400 5.600 16.400 3 23 2.600Z"/></g></svg>
+
+<!-- 240 x 240: the orb's forged band, radius 88 to 118, and its two raised lips -->
+<svg id="ring" width="240" height="240"><g filter="url(#iron)" fill="none" stroke="#fff">
+  <circle cx="120" cy="120" r="113.500" stroke-width="7"/><circle cx="120" cy="120" r="84" stroke-width="5.5"/></g></svg>
+<svg id="band" width="240" height="240"><circle cx="120" cy="120" r="99" fill="none" stroke="#fff" stroke-width="26" filter="url(#patch)"/></svg>
+<script>
+let seed=77;const r=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
+let s='';for(let i=0;i<70;i++){const x=r()*390,y=r()*844,l=8+r()*r()*90,a=(r()-.5)*1.6+(r()<.5?0:1.57),d=r()<.6;
+ const x2=x+Math.cos(a)*l,y2=y+Math.sin(a)*l,c=(r()-.5)*l*.25;
+ s+=`<path d="M${x} ${y}Q${(x+x2)/2+c} ${(y+y2)/2-c} ${x2} ${y2}" stroke="${d?'#000':'#fff'}" stroke-opacity="${(.1+r()*.22).toFixed(2)}" stroke-width="${(.4+r()*.9).toFixed(2)}"/>`}
+document.getElementById('scratches').innerHTML=s;
+// thread: short slanted whip stitches round the patch, each pulled into its own hole
+const p=document.getElementById('page');let t='';const st=(x,y,h)=>{const j=(r()-.5)*1.6,len=h?[3.400,9]:[9,3.400];const a=h?[x-len[0]/2+j,y-len[1]/2]:[x-len[0]/2,y-len[1]/2+j],b=h?[x+len[0]/2,y+len[1]/2+j]:[x+len[0]/2+j,y+len[1]/2];
+ t+=`<circle cx="${a[0]}" cy="${a[1]}" r="1.700" fill="#000" opacity=".85"/><circle cx="${b[0]}" cy="${b[1]}" r="1.700" fill="#000" opacity=".85"/><path d="M${a[0]} ${a[1]+1}L${b[0]} ${b[1]+1}" stroke="#000" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/><path d="M${a}L${b}" stroke="#d8d8d8" stroke-width="2" stroke-linecap="round"/><path d="M${a[0]-.4} ${a[1]-.4}L${b[0]-.4} ${b[1]-.4}" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`};
+for(let x=24;x<360;x+=13.200){st(x,13,true);st(x,236,true)}for(let y=26;y<228;y+=13.200){st(13,y,false);st(365,y,false)}
+const want=new URLSearchParams(location.search).get('s')||'cover';
+if(want==='page'||want==='stitch'){}
+const g=document.createElementNS('http://www.w3.org/2000/svg','svg');g.id='stitch';g.setAttribute('width',378);g.setAttribute('height',250);g.innerHTML=t;document.body.appendChild(g);
+document.getElementById(want).style.display='block';
+</script>

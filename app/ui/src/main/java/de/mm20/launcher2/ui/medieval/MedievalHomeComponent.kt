@@ -207,7 +207,7 @@ private fun MedievalStage(
         LocalLandscape provides landscape,
     ) {
         val header: @Composable () -> Unit = {
-            HeaderSection(vm.forecast, vm.weatherStatus) {
+            HeaderSection(vm.forecast, vm.weatherStatus, vm.hourly) {
                 vm.permissionsManager.requestPermission(it, PermissionGroup.Location)
             }
         }

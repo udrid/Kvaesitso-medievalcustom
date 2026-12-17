@@ -59,7 +59,7 @@ private class ShieldSlot(
     val defaultPackages: List<String>,
 ) {
     /** Portrait place on the book cover (T26), stage units. */
-    val bookX = if (index % 2 == 0) 20f else 304f
+    val bookX = if (index % 2 == 0) 15f else 309f
     val bookY = if (index < 2) 220f else 340f
 }
 
@@ -191,8 +191,8 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
             )
     ) {
         if (!land) {
-            BrassBoss()
-            Box(Modifier.matchParentSize().graphicsLayer { scaleX = 1.16f; scaleY = 1.16f }, contentAlignment = Alignment.Center) {
+            ForgedShield(Modifier.offset(0.dp, (-6).dp))
+            Box(Modifier.matchParentSize().offset(0.dp, (-2).dp).graphicsLayer { scaleX = 1.22f; scaleY = 1.22f }, contentAlignment = Alignment.Center) {
                 if (pkg == null) MText("+", 24f, Book.Sub) else ShieldEmblem(pkg, label)
             }
             if (count > 0) {
@@ -218,7 +218,7 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
     }
     if (!land) {
         MText(
-            label, 16.5f, Book.Ink, Modifier.at(slot.bookX - 12f, slot.bookY + 67f).width(90.dp),
+            label, 16.5f, Book.Ink, Modifier.at(slot.bookX - 12f, slot.bookY + 68f).width(90.dp),
             align = TextAlign.Center, shadow = BookShadow,
         )
         return
@@ -230,7 +230,7 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
     )
 }
 
-/** Four apps around the orb: brass bosses in portrait, heater shields in landscape. Tap opens the app, long-press (or tap on empty) picks one. */
+/** Four apps around the orb: forged shields in portrait, line-drawn ones in landscape. Tap opens the app, long-press (or tap on empty) picks one. */
 @Composable
 internal fun Shields(vm: MedievalHomeVM) {
     val context = LocalContext.current

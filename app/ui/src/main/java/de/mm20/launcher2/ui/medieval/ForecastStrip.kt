@@ -40,7 +40,7 @@ private val FogPaths = listOf("M4 8h16M3 12h18M5 16h14M8 20h8")
 private val WindPaths = listOf("M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7")
 
 /** Line-art icon paths for a forecast; moon instead of sun at night. */
-private fun iconFor(f: Forecast): List<String> = when (f.icon) {
+internal fun iconFor(f: Forecast): List<String> = when (f.icon) {
     Forecast.CLEAR, Forecast.EXTREME_HEAT, Forecast.EXTREME_COLD -> if (f.night) MoonPaths else SunPaths
     Forecast.PARTLY_CLOUDY, Forecast.MOSTLY_CLOUDY, Forecast.BROKEN_CLOUDS -> if (f.night) MoonPaths else PartlyPaths
     Forecast.FOG, Forecast.HAZE -> FogPaths
@@ -51,7 +51,7 @@ private fun iconFor(f: Forecast): List<String> = when (f.icon) {
     else -> CloudPaths
 }
 
-private fun degrees(kelvin: Double): String {
+internal fun degrees(kelvin: Double): String {
     val useFahrenheit = Locale.getDefault().country == "US"
     val deg = if (useFahrenheit) (kelvin - 273.15) * 9 / 5 + 32 else kelvin - 273.15
     return "${Math.round(deg)}°"

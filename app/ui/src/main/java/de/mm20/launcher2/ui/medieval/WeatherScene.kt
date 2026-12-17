@@ -23,10 +23,10 @@ internal fun skyOf(f: Forecast?): Sky? {
     if (f == null) return null
     return when (f.icon) {
         Forecast.CLEAR, Forecast.EXTREME_HEAT, Forecast.EXTREME_COLD -> if (f.night) Sky.ClearNight else Sky.Clear
-        Forecast.PARTLY_CLOUDY -> if (f.night) Sky.ClearNight else Sky.Partly
-        Forecast.OVERCAST, Forecast.WIND -> Sky.Cloudy
+        Forecast.PARTLY_CLOUDY, Forecast.MOSTLY_CLOUDY, Forecast.BROKEN_CLOUDS -> if (f.night) Sky.ClearNight else Sky.Partly
+        Forecast.OVERCAST, Forecast.WIND, Forecast.STORM -> Sky.Cloudy
         Forecast.LIGHT_RAIN, Forecast.RAIN, Forecast.HEAVY_RAIN, Forecast.SLEET, Forecast.HAIL -> Sky.Rain
-        Forecast.THUNDER, Forecast.THUNDERSTORM -> Sky.Storm
+        Forecast.THUNDER, Forecast.THUNDERSTORM, Forecast.HEAVY_THUNDERSTORM, Forecast.HEAVY_THUNDERSTORM_WITH_RAIN -> Sky.Storm
         Forecast.SNOW -> Sky.Snow
         Forecast.HAZE, Forecast.FOG -> Sky.Fog
         else -> null

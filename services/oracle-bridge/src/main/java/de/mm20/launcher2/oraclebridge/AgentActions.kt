@@ -282,7 +282,7 @@ class AgentActions(private val agent: OracleAgentService) : KoinComponent {
                 return fail("a bill needs a name and a due date like 2026-12-31")
             }
         }
-        return ok("bills" to BillStore.toJson(BillStore.bills.value))
+        return ok("bills" to BillStore.toJson(BillStore.bills.value), "payments" to BillStore.paymentsJson(BillStore.payments.value))
     }
 
     private fun notifs(): JSONArray {

@@ -15,3 +15,8 @@
 11. Restart the phone. Home looks the same, and your accounts and bills are still there.
 
 Tell me the number of any step that goes wrong and what you saw.
+
+Second round:
+12. Home has no gold line round the edges. The little castle scene moves. Tap it: "The skies" opens. Touch an hour: the scene changes.
+13. Tap the bill on the right. Tap "Paid" on one: it moves to "Paid lately". Tap "Undo": it comes back.
+14. Pay a bill. When the thank-you email arrives, the bill goes to "Paid lately" by itself.

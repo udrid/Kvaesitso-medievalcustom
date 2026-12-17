@@ -27,8 +27,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import de.mm20.launcher2.oraclebridge.Bill
+import de.mm20.launcher2.oraclebridge.BillPayment
 import de.mm20.launcher2.oraclebridge.BillStore
 import de.mm20.launcher2.ui.launcher.scaffold.LauncherScaffoldState
+import de.mm20.launcher2.weather.Forecast
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
@@ -120,7 +122,10 @@ class T26Shots {
     @Test @Config(qualifiers = "w411dp-h700dp-port-420dpi")
     fun billsDialog() {
         bills()
-        dialog("dialog-bills") { BillsDialog(billsAhead(BillStore.bills.value, LocalDate.now()), LocalDate.now()) { } }
+        dialog("dialog-bills") { BillsDialog(
+                BillStore.bills.value + Bill("Moat upkeep", 30.0, false, LocalDate.now().minusDays(2).toString(), true),
+                listOf(BillPayment("Candle guild", "2026-12-20", LocalDate.now().toString(), "Seen in a notice")), LocalDate.now(),
+            ) { } }
     }
 
     @Test @Config(qualifiers = "w411dp-h914dp-port-420dpi")
@@ -151,6 +156,105 @@ class T26Shots {
         assertEquals("Dec 23", dueWhen(LocalDate.of(2026, 12, 23), today))
         assertEquals("~$12", billAmount(Bill("x", 12.0, true, "2026-12-16", false)))
         assertEquals("$12.50", billAmount(Bill("x", 12.5, false, "2026-12-16", false)))
+    }
+
+    @Test @Config(qualifiers = "w411dp-h700dp-port-420dpi")
+    fun skyDialog() {
+        val now = java.time.ZonedDateTime.now()
+        val hours = listOf(Forecast.SNOW, Forecast.THUNDERSTORM, Forecast.RAIN, Forecast.CLEAR, Forecast.FOG, Forecast.MOSTLY_CLOUDY)
+            .mapIndexed { i, icon ->
+                Forecast(
+                    timestamp = now.plusHours(i.toLong()).toInstant().toEpochMilli(), temperature = 280.0 + i, icon = icon,
+                    condition = "Made-up sky $i", location = "X", provider = "X", updateTime = 0L,
+                )
+            }
+        dialog("dialog-sky") { SkyDialog(hours[0], hours, now) { } }
+    }
+
+    private val today = LocalDate.of(2026, 12, 16)
+    private fun sign(words: String, on: LocalDate = today, amount: Double? = null) = PaymentSign(words, on, "Seen in a notice", amount)
+    private fun paidDay(bills: List<Bill>, sign: PaymentSign, paid: List<BillPayment> = emptyList()) = creditFor(bills, paid, sign)?.let { "${it.name} ${it.due}" }
+
+    @Test
+    fun paymentWords() {
+        listOf(
+            "Example Electric . Thank You for Your Payment . Thank you for scheduling your payment for 12/16. Amount Due: $10.00",
+            "Payment Verification . Thank you for scheduling a payment for your Example Gas account",
+            "Example Host Payment Confirmation . This is a payment receipt for Invoice 1",
+            "The City of Example Payment Received",
+        ).forEach { assertTrue(it, saysPaid(it)) }
+        listOf(
+            "Example Homes - Rent Payment Reminder . your rent payment is due on December 1st",
+            "We were unable to process your recent payment. . Your payment did not process.",
+            "Urgent: Payment Needed to Avoid Shut Off . Make a payment TODAY",
+            "Your Payment is Past Due", "Reminder: Your Bill is Ready", "These stocks get paid every time", "Did you pay the water?",
+        ).forEach { assertFalse(it, saysPaid(it)) }
+    }
+
+    @Test
+    fun paymentFindsItsBill() {
+        val electric = Bill("E&L", 100.0, true, "2026-12-21", true)
+        val water = Bill("Water", 90.0, true, "2026-12-19", true, also = listOf("Example City Utilities"))
+        val rent = Bill("Rent", 500.0, false, "2027-01-01", true)
+        val all = listOf(electric, water, rent)
+        assertEquals("E&L 2026-12-21", paidDay(all, sign("E&L . Thank you")))
+        // a name that is part of another word is not the bill, and a bill with its own payee names ignores its plain name
+        assertEquals(null, paidDay(all, sign("Parental . thank you")))
+        assertEquals(null, paidDay(all, sign("Sparkling water . payment received")))
+        assertEquals("Water 2026-12-19", paidDay(all, sign("EXAMPLE CITY UTILITIES 0042")))
+        // the bank's amount has to fit
+        assertEquals(null, paidDay(all, sign("rent", today.plusDays(10), 12.0)))
+        assertEquals("Rent 2027-01-01", paidDay(all, sign("rent", today.plusDays(10), 500.0)))
+        // too far ahead of its date
+        assertEquals(null, paidDay(listOf(electric.copy(due = "2027-01-21")), sign("E&L")))
+        // paid late: it pays the bill that is late, not the next one
+        assertEquals("E&L 2026-12-21", paidDay(all, sign("E&L", LocalDate.of(2027, 1, 4))))
+        // the bank shows the same payment three days after the notice: nothing new
+        val paid = listOf(BillPayment("E&L", "2026-12-21", "2026-12-16", "Seen in a notice"))
+        assertEquals(null, paidDay(all, sign("E&L", today.plusDays(3)), paid))
+        assertEquals(null, paidDay(all, sign("E&L", today.plusDays(3)), paid.map { it.copy(undone = true) }))
+        assertEquals(null, paidDay(listOf(electric.copy(paidOn = "2026-12-16")), sign("E&L", today.plusDays(2))))
+        assertEquals("E&L 2027-01-21", paidDay(all, sign("E&L", LocalDate.of(2027, 1, 19)), paid))
+        // two bills with the same payee: the one whose date is nearest
+        val two = listOf(Bill("Mine", 9.0, false, "2026-12-23", true, listOf("Cloud")), Bill("Theirs", 9.0, false, "2027-01-05", true, listOf("Cloud")))
+        assertEquals("Mine 2026-12-23", paidDay(two, sign("Cloud", LocalDate.of(2026, 12, 23), 9.0)))
+        assertEquals("Theirs 2027-01-05", paidDay(two, sign("Cloud", LocalDate.of(2027, 1, 5), 9.0), listOf(BillPayment("Mine", "2026-12-23", "2026-12-23", "x"))))
+    }
+
+    @Test
+    fun paidBillMovesOn() {
+        val b = listOf(Bill("A", 1.0, false, "2026-12-21", true), Bill("Once", 1.0, false, "2026-12-20", false))
+        val paid = listOf(BillPayment("A", "2026-12-21", "2026-12-16", "x"), BillPayment("Once", "2026-12-20", "2026-12-16", "x"))
+        assertEquals(listOf("A 2027-01-21"), billsAhead(b, today, paid).map { "${it.bill.name} ${it.day}" })
+        assertEquals(2, billsAhead(b, today, paid.map { it.copy(undone = true) }).size)
+        assertEquals(listOf("Once"), billsMissed(b, LocalDate.of(2026, 12, 24), paid.take(1)).map { it.bill.name })
+    }
+
+    @Test
+    fun bankTransactions() {
+        val at = java.time.LocalDate.of(2026, 12, 15).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
+        val signs = TreasuryData.paymentSigns(
+            JSONArray("""[{"amount":"-12.50","posted":0,"transacted_at":$at,"description":"EXAMPLE CO","payee":"Example"},{"amount":"40.00","posted":$at,"description":"PAY IN"},{"amount":"-3","posted":0,"pending":true,"description":"Later"}]"""),
+            (at + 86_400) * 1000,
+        )
+        assertEquals(listOf("Example . EXAMPLE CO 2026-12-15 12.5", "Later 2026-12-16 3.0"), signs.map { "${it.words} ${it.on} ${it.amount}" })
+        assertTrue(TreasuryData.paymentSigns(null, 0L).isEmpty())
+    }
+
+    @Test
+    fun markAndUndo() {
+        BillStore.replace(rule.activity, JSONArray("""[{"name":"Moat","due":"$today","also":["Moat Co"],"paidOn":"2026-11-16"}]"""))
+        val bill = BillStore.bills.value.single()
+        assertEquals(listOf("Moat Co"), bill.also)
+        BillStore.updatePayments(rule.activity) { emptyList() }
+        BillWatch.credit(rule.activity, listOf(sign("Moat Co"), sign("Moat Co", today.plusDays(2))))
+        val seen = BillStore.payments.value.single()
+        BillWatch.undo(rule.activity, seen)
+        assertTrue(BillStore.payments.value.single().undone)
+        BillWatch.mark(rule.activity, bill, today, today)
+        assertEquals("Marked by you", BillStore.payments.value.single().how)
+        BillWatch.undo(rule.activity, BillStore.payments.value.single())
+        assertTrue(BillStore.payments.value.isEmpty())
     }
 
     @Test

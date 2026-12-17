@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
@@ -54,7 +55,9 @@ private const val RingTextSize = 13f
 private const val RingCrossGapDeg = 14f
 private const val RingPhraseDeg = 120f - RingCrossGapDeg
 private const val RingOuter = 86f
-private const val RingInner = 57f
+
+/** Middle of the lettered band, between the two metal lips. */
+private const val RingText = 74.5f
 
 /** Halo round the orb: the oxblood-ember glow of the picked orb (was a flame orange). */
 private val OrbHalo get() = Medieval.Halo
@@ -121,6 +124,9 @@ internal fun OracleOrb() {
         }
     }
 
+    val band = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.rustic_band)
+    val ring = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.rustic_ring)
+
     // ring with inscription (176 x 176 on the body stage, drawn 8% larger with the body)
     Canvas(Modifier.at(92f, 118f).size(176.dp)) {
         val k = size.width / 176f
@@ -129,15 +135,14 @@ internal fun OracleOrb() {
             Brush.radialGradient(0.6f to OrbHalo, 1f to Color.Transparent, center = center, radius = 104f * k),
             radius = 104f * k,
         )
-        // T26: the inscription band is dark so the gold letters read on leather; the rim is brass
-        drawCircle(BandInk, radius = (RingOuter + RingInner) / 2f * k, center = center, style = Stroke((RingOuter - RingInner) * k))
-        drawCircle(
-            Book.brass(Offset(20f * k, 20f * k), Offset(156f * k, 156f * k)),
-            radius = RingOuter * k, center = center, style = Stroke(2.2f * k),
-        )
-        drawCircle(Medieval.GoldDeep, radius = (RingOuter - 3.4f) * k, center = center, style = Stroke(0.6f * k))
-        drawCircle(Medieval.GoldLine.copy(alpha = 0.75f), radius = RingInner * k, center = center, style = Stroke(1f * k))
-        val bandMiddle = (RingOuter + RingInner) / 2f * k
+        // T26: the inscription band is dark so the gold letters read on leather; the rim is metal
+        // beaten metal lips round a worn dark band (the picture is 240 wide with its outer lip at 113.5)
+        val ringW = 240f * RingOuter / 113.5f * k
+        val ringAt = Offset((size.width - ringW) / 2f, (size.height - ringW) / 2f)
+        drawCircle(BandInk, radius = 75f * k, center = center, style = Stroke(20f * k))
+        material(band, Book.ringBand, ringAt, androidx.compose.ui.geometry.Size(ringW, ringW))
+        material(ring, Book.Metal, ringAt, androidx.compose.ui.geometry.Size(ringW, ringW))
+        val bandMiddle = RingText * k
         val c = size.width / 2f
         drawIntoCanvas { canvas ->
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -177,7 +182,7 @@ internal fun OracleOrb() {
     }
 
     // T9: a faint warm glint walks once round the ring every 20 s (Animations: Full only)
-    RingLight(Modifier.at(92f, 118f).size(176.dp), (RingOuter + RingInner) / 2f, RingOuter - RingInner)
+    RingLight(Modifier.at(92f, 118f).size(176.dp), RingText, 18f)
 
     // S7: the gold sigil of the welcome, drawn round the ring (nothing is drawn while the welcome is not playing)
     val welcome = LocalWelcome.current

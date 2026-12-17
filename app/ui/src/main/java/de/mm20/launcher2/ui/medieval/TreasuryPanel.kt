@@ -58,7 +58,8 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
     val bills by BillStore.bills.collectAsState()
     val now by rememberNow()
     val today = now.toLocalDate()
-    val due = remember(bills, today) { billsAhead(bills, today) }
+    val payments by BillStore.payments.collectAsState()
+    val due = remember(bills, payments, today) { billsAhead(bills, today, payments) }
     var open by remember { mutableStateOf<String?>(null) }
     HomePressed.Listen { open = null }
     val money = remember { NumberFormat.getCurrencyInstance(Locale.US) }
@@ -70,7 +71,7 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
         else -> money.format(t.inHand)
     }
     Box(
-        Modifier.at(24f, 142f).size(174.dp, 54.dp).combinedClickable(
+        Modifier.at(15f, 145f).size(180.dp, 54.dp).combinedClickable(
             onClick = { if (!t.connected) open = "connect" else if (!counted) open = "accounts" else onReveal() },
             onLongClick = { open = if (t.connected) "accounts" else "connect" },
         ),
@@ -84,7 +85,7 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
     }
     due.firstOrNull()?.let { next ->
         Column(
-            Modifier.at(202f, 142f).size(166.dp, 54.dp).clickable { open = "bills" }.padding(end = 6.dp, top = 5.dp),
+            Modifier.at(202f, 145f).size(173.dp, 54.dp).clickable { open = "bills" }.padding(end = 6.dp, top = 5.dp),
             horizontalAlignment = Alignment.End,
         ) {
             MText("Next due, ${dueWhen(next.day, today)}", 15.5f, Book.Sub, lineHeight = 18f, shadow = BookShadow)
@@ -100,7 +101,7 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
     when (open) {
         "connect" -> TreasuryConnectDialog { open = null }
         "accounts" -> TreasuryAccountsDialog(t) { open = null }
-        "bills" -> BillsDialog(due, today) { open = null }
+        "bills" -> BillsDialog(bills, payments, today) { open = null }
     }
 }
 

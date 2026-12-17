@@ -1,0 +1,157 @@
+package de.mm20.launcher2.ui.medieval
+
+import android.app.Notification.EXTRA_BIG_TEXT
+import android.app.Notification.EXTRA_TEXT
+import android.app.Notification.EXTRA_TITLE
+import android.content.Context
+import android.util.Log
+import de.mm20.launcher2.notifications.Notification
+import de.mm20.launcher2.oraclebridge.Bill
+import de.mm20.launcher2.oraclebridge.BillPayment
+import de.mm20.launcher2.oraclebridge.BillStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+/*
+ * Notices by itself when a bill has been paid (T26, owner 2026-12-16). Two sources, both on the phone, no AI and
+ * nothing sent anywhere: the "thank you for your payment" notices that arrive anyway, and the bank's transactions
+ * that SimpleFIN returns with the balances. The owner can mark a bill by hand and undo any mark.
+ * Bill names, amounts and notice texts are never logged.
+ */
+
+/** How long after its date a payment still belongs to a bill, and how long before. Less than a month together with the gap. */
+private const val LateDays = 20L
+private const val EarlyDays = 21L
+
+/** One payment is often seen more than once (the email, then the bank): nothing new for a bill within these days. */
+private const val SamePaymentDays = 10L
+
+private val PaidWords = listOf(
+    "thank you for your payment", "thanks for your payment", "thank you for scheduling your payment",
+    "thank you for scheduling a payment", "payment verification", "payment confirmation", "payment confirmed",
+    "payment received", "received your payment", "payment receipt", "payment successful", "payment was successful",
+    "payment has been applied", "payment has been processed", "payment has posted", "payment posted", "payment processed",
+    "payment complete", "you paid",
+)
+
+/** Any of these and the notice is not about money that has gone out. */
+private val NotPaidWords = listOf(
+    "reminder", "past due", "overdue", "unable to process", "did not process", "not processed", "error processing",
+    "could not be processed", "couldn t be processed", "declined", "failed", "unsuccessful", "returned", "reversed",
+    "canceled", "cancelled", "payment needed", "payment is due", "shut off", "refund",
+)
+
+/** Lower case words with single spaces, and a space at both ends, so whole words can be looked up. */
+internal fun plainWords(text: String): String =
+    text.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().let { " $it " }
+
+internal fun saysPaid(text: String): Boolean {
+    val t = plainWords(text)
+    return PaidWords.any { " $it " in t } && NotPaidWords.none { " $it " in t }
+}
+
+internal fun namesBill(bill: Bill, text: String): Boolean {
+    val t = plainWords(text)
+    return bill.also.ifEmpty { listOf(bill.name) }.any { plainWords(it).let { n -> n.isNotBlank() && n in t } }
+}
+
+/** A payment that was seen: its words (who was paid), its day, and the amount when the source gives one. */
+internal class PaymentSign(val words: String, val on: LocalDate, val how: String, val amount: Double? = null)
+
+private fun day(iso: String): LocalDate? = try {
+    LocalDate.parse(iso)
+} catch (e: DateTimeParseException) {
+    Log.e("medieval", "bills: a saved date is not readable (${e.javaClass.simpleName})")
+    null
+}
+
+/** The days a bill falls on from [from] to [to]. A bill on the 31st falls on the last day of a short month. */
+internal fun billDays(bill: Bill, from: LocalDate, to: LocalDate): List<LocalDate> {
+    val first = day(bill.due) ?: return emptyList()
+    if (!bill.monthly) return listOf(first).filter { it in from..to }
+    val start = maxOf(0L, ChronoUnit.MONTHS.between(first, from) - 1)
+    return generateSequence(start) { it + 1 }.map { first.plusMonths(it) }.takeWhile { it <= to }.filter { it >= from }.toList()
+}
+
+internal fun isPaid(payments: List<BillPayment>, bill: Bill, due: LocalDate): Boolean =
+    payments.any { !it.undone && it.name == bill.name && it.due == due.toString() }
+
+private fun amountFits(bill: Bill, paid: Double?): Boolean {
+    val expected = bill.amount ?: return true
+    if (paid == null || expected <= 0.0) return true
+    return if (bill.about) paid in expected * 0.35..expected * 3.0 else paid in expected * 0.8..expected * 1.25
+}
+
+/** The bill this sign pays, or null: it must name the bill, fit its amount, be near its date and not be an echo. */
+internal fun creditFor(bills: List<Bill>, payments: List<BillPayment>, sign: PaymentSign): BillPayment? =
+    bills.filter { b ->
+        namesBill(b, sign.words) && amountFits(b, sign.amount) &&
+            (listOfNotNull(b.paidOn) + payments.filter { it.name == b.name }.map { it.on })
+                .mapNotNull(::day).none { abs(ChronoUnit.DAYS.between(it, sign.on)) <= SamePaymentDays }
+    }.mapNotNull { b ->
+        // the oldest unpaid one first: a late payment belongs to the bill that is late
+        billDays(b, sign.on.minusDays(LateDays), sign.on.plusDays(EarlyDays)).firstOrNull { !isPaid(payments, b, it) }?.let { b to it }
+    }.minByOrNull { abs(ChronoUnit.DAYS.between(sign.on, it.second)) }
+        ?.let { (b, due) -> BillPayment(b.name, due.toString(), sign.on.toString(), sign.how) }
+
+internal object BillWatch {
+    private var started = false
+    private val seen = LinkedHashSet<String>()
+
+    /** Reads every notice the launcher is already told about, for as long as the launcher runs. */
+    fun start(context: Context, notifications: Flow<List<Notification>>) {
+        if (started) return
+        started = true
+        val app = context.applicationContext ?: context
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            notifications.collect { list ->
+                try {
+                    list.forEach { look(app, it) }
+                } catch (e: Exception) {
+                    Log.e("medieval", "bills: a notice could not be read (${e.javaClass.simpleName})")
+                }
+            }
+        }
+    }
+
+    private fun look(context: Context, n: Notification) {
+        // the same notice comes by again with every change to the list
+        if (n.packageName == context.packageName || !seen.add("${n.key}@${n.postTime}")) return
+        if (seen.size > 500) seen.remove(seen.first())
+        val words = listOf(EXTRA_TITLE, EXTRA_TEXT, EXTRA_BIG_TEXT).mapNotNull { n.extras.getCharSequence(it) }.joinToString(" . ")
+        if (!saysPaid(words)) return
+        credit(context, listOf(PaymentSign(words, Instant.ofEpochMilli(n.postTime).atZone(ZoneId.systemDefault()).toLocalDate(), "Seen in a notice")))
+    }
+
+    fun credit(context: Context, signs: List<PaymentSign>) {
+        if (signs.isEmpty()) return
+        BillStore.load(context)
+        BillStore.updatePayments(context) { old ->
+            signs.sortedBy { it.on }.fold(old) { list, sign ->
+                val hit = creditFor(BillStore.bills.value, list, sign) ?: return@fold list
+                Log.i("medieval", "bills: one marked as paid (${sign.how})")
+                list + hit
+            }
+        }
+    }
+
+    /** The owner's own mark. */
+    fun mark(context: Context, bill: Bill, due: LocalDate, today: LocalDate) = BillStore.updatePayments(context) { old ->
+        old.filterNot { it.name == bill.name && it.due == due.toString() } +
+            BillPayment(bill.name, due.toString(), today.toString(), "Marked by you")
+    }
+
+    /** Takes a mark back. A seen payment is kept as undone, so its notice does not mark the bill again. */
+    fun undo(context: Context, payment: BillPayment) = BillStore.updatePayments(context) { old ->
+        if (payment.how == "Marked by you") old - payment else old.map { if (it == payment) it.copy(undone = true) else it }
+    }
+}
