@@ -1,5 +1,6 @@
 package de.mm20.launcher2.ui.component.preferences
 
+import androidx.compose.ui.graphics.Color
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -30,7 +31,7 @@ fun PreferenceWithSwitch(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceBright, MaterialTheme.shapes.extraSmall)
+        modifier = Modifier.background(Color.Black.copy(alpha = 0.18f), MaterialTheme.shapes.extraSmall)
     ) {
         Box(
             modifier = Modifier.weight(1f)

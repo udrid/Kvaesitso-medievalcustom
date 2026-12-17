@@ -84,6 +84,7 @@ internal class WidgetsComponent(
     // Deliverance T26: the default page has its own search line, so the launcher's bar stays away
     override val showSearchBar: Boolean = target != WidgetScreenTarget.Default
     override val offersSearch: Boolean = true
+    override val homeLeavesWhenLocked: Boolean = target == WidgetScreenTarget.Default
 
     // In note widget
     override val hasIme: Boolean = true
@@ -97,10 +98,7 @@ internal class WidgetsComponent(
         if (target == WidgetScreenTarget.Default) {
             // Deliverance T26: the swipe-up page. Widgets keep the launcher's other widget pages.
             val satchelScope = rememberCoroutineScope()
-            de.mm20.launcher2.ui.medieval.SatchelPage(
-                modifier, scrollState, closed,
-                onHome = { satchelScope.launch { state.unlock(); state.reset() } },
-            ) { locked ->
+            de.mm20.launcher2.ui.medieval.SatchelPage(modifier, scrollState, closed) { locked ->
                 satchelScope.launch { if (locked) state.lock() else state.unlock() }
             }
             return

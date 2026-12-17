@@ -1103,6 +1103,8 @@ internal fun LauncherScaffold(
                             } else {
                                 state.onHomeButtonPress()
                             }
+                        } else if (state.currentComponent?.homeLeavesWhenLocked == true) {
+                            state.reset()
                         } else {
                             activity.onBackPressedDispatcher.onBackPressed()
                         }

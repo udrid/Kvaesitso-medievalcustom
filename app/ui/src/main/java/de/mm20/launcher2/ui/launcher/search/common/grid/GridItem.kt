@@ -64,6 +64,7 @@ import de.mm20.launcher2.search.Searchable
 import de.mm20.launcher2.search.Website
 import de.mm20.launcher2.ui.component.LauncherCard
 import de.mm20.launcher2.ui.component.LocalIconShape
+import de.mm20.launcher2.ui.component.Badge
 import de.mm20.launcher2.ui.component.ShapedLauncherIcon
 import de.mm20.launcher2.ui.ktx.toPixels
 import de.mm20.launcher2.ui.launcher.search.apps.AppItemGridPopup
@@ -179,6 +180,7 @@ fun GridItem(
                 ) {
                     ForgedShield(width = 58f)
                     ShieldEmblem(item.componentName.packageName, item.label)
+                    badge?.let { Badge(it, Modifier.align(Alignment.BottomEnd), size = 19.dp) }
                 }
             } else ShapedLauncherIcon(
                 modifier = Modifier

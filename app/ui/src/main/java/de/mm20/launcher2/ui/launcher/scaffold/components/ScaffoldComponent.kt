@@ -30,6 +30,9 @@ internal abstract class ScaffoldComponent {
      */
     open val offersSearch: Boolean get() = showSearchBar
 
+    /** Deliverance T26: the Home button leaves this page for Home even while it holds the scaffold locked (its own search layer). */
+    open val homeLeavesWhenLocked: Boolean = false
+
     /**
      * Whether haptic feedback should be used when the component is activated / dismissed.
      */

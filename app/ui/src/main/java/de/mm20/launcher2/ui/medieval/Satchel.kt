@@ -124,7 +124,7 @@ internal fun nextWeather(hourly: List<Forecast>, now: Long, hours: Int = 12): Pa
 
 /** The page wired to the phone. [closed] counts how often it was swiped away; [onLock] holds the launcher's swipes while the search layer is open. */
 @Composable
-internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, closed: Int = 0, onHome: () -> Unit = {}, onLock: (Boolean) -> Unit = {}) {
+internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, closed: Int = 0, onLock: (Boolean) -> Unit = {}) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
@@ -145,8 +145,6 @@ internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, closed: Int = 
     }
     var searching by remember { mutableStateOf(false) }
     LaunchedEffect(searching) { onLock(searching) }
-    // the Home button goes Home from the search layer too, not back to this page
-    HomePressed.Listen { if (searching) { searching = false; onHome() } }
     CompositionLocalProvider(LocalMotion provides rememberMotion()) {
         Box(modifier.fillMaxSize().leatherPage(dim = 0.12f)) {
             Satchel(apps, tick, scroll, onChanged = { tick++ }, closed = closed) { searching = true }
