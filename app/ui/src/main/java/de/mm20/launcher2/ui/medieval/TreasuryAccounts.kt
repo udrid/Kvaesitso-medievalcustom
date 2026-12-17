@@ -1,0 +1,249 @@
+package de.mm20.launcher2.ui.medieval
+
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import android.content.ClipboardManager
+import android.content.Context
+import android.util.Log
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import de.mm20.launcher2.oraclebridge.Bill
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+/* T26: the Treasury's three dialogs (connect, accounts, bills ahead). Opened from Home or from Settings. */
+
+/** The clipboard's text, or null when it is empty. Only called from the owner's tap; never logged. */
+private fun clipboardText(context: Context): String? = try {
+    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+        .primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+        ?.takeIf { it.isNotEmpty() }
+} catch (e: Exception) {
+    Log.e("medieval", "Treasury: could not read the clipboard (${e.javaClass.simpleName})")
+    null
+}
+
+/** Takes the used token off the clipboard, unless something else has been copied since. */
+private fun forgetToken(context: Context, token: String) {
+    if (clipboardText(context) != token) return
+    try {
+        context.getSystemService(ClipboardManager::class.java).clearPrimaryClip()
+    } catch (e: Exception) {
+        Log.e("medieval", "Treasury: could not clear the clipboard (${e.javaClass.simpleName})")
+    }
+}
+
+/** Paste the one-time SimpleFIN Setup Token: one tap reads it from the clipboard, shown as dots. */
+@Composable
+internal fun TreasuryConnectDialog(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var token by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        confirmButton = {
+            TextButton(enabled = !busy && token.isNotBlank(), onClick = {
+                if (busy) return@TextButton
+                busy = true
+                message = null
+                scope.launch {
+                    val err = TreasuryData.connect(context.applicationContext, token)
+                    busy = false
+                    if (err == null) {
+                        forgetToken(context, token)
+                        onClose()
+                    } else {
+                        message = err
+                    }
+                }
+            }) { Text(if (busy) "Connecting…" else "Connect") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Cancel") } },
+        title = { Text("Connect the Treasury") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("On the SimpleFIN website, make a new Setup Token and copy it. Then come back and tap Paste. Each token works only once.")
+                Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                    val clip = clipboardText(context)
+                    when {
+                        clip == null -> message = "Nothing is copied yet. Copy the token on the SimpleFIN page first."
+                        !TreasuryData.looksLikeToken(clip) ->
+                            message = "What you copied isn't a SimpleFIN token. Copy the long code on the SimpleFIN page, then tap Paste again."
+                        else -> {
+                            token = clip
+                            message = "Pasted. Now tap Connect."
+                        }
+                    }
+                }) { Text("Paste the token") }
+                OutlinedTextField(
+                    value = token, onValueChange = { token = it }, singleLine = true, enabled = !busy,
+                    label = { Text("Setup Token") }, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                message?.let { Text(it, color = Medieval.Gold) }
+            }
+        },
+    )
+}
+
+/** Every linked account with its balance; the tick decides whether it counts. */
+@Composable
+internal fun TreasuryAccountsDialog(t: TreasuryState, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val money = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    TreasuryData.refresh(context.applicationContext, force = true)
+                    busy = false
+                }
+            }) { Text(if (busy) "Checking…" else "Refresh") }
+        },
+        title = { Text("Treasury accounts") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (t.accounts.isEmpty()) {
+                    Text("No accounts yet. Tap Refresh. If it stays empty, open SimpleFIN and check that your banks are linked.")
+                } else {
+                    Text("Ticked accounts count toward your total.", style = MaterialTheme.typography.bodySmall)
+                }
+                t.accounts.forEach { a ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable { TreasuryData.setCounted(context, a.id, !a.counted) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = a.counted, onCheckedChange = { TreasuryData.setCounted(context, a.id, it) })
+                        Column(Modifier.weight(1f)) {
+                            Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Medieval.TextBright)
+                            if (a.bank.isNotEmpty() && a.bank != a.name) {
+                                Text(a.bank, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Text(money.format(a.balance), Modifier.padding(start = 8.dp), color = Medieval.Gold)
+                    }
+                }
+                if (t.accounts.isNotEmpty() && (t.debt ?: 0.0) > 0.0) Text("Owed: ${money.format(t.debt)}")
+                if (t.updated > 0) {
+                    val at = Instant.ofEpochMilli(t.updated).atZone(ZoneId.systemDefault())
+                    Text("Checked ${at.format(DateTimeFormatter.ofPattern("EEE h:mm a"))}", style = MaterialTheme.typography.bodySmall)
+                }
+                t.error?.let { Text(it, color = Medieval.RubricSoft) }
+                TextButton(enabled = !busy, onClick = {
+                    if (confirm) {
+                        TreasuryData.disconnect(context)
+                        onClose()
+                    } else {
+                        confirm = true
+                    }
+                }) { Text(if (confirm) "Tap again to disconnect. You'd need a new token." else "Disconnect") }
+            }
+        },
+    )
+}
+
+/** A bill with the next day it falls on. */
+internal class DueBill(val bill: Bill, val day: LocalDate)
+
+/** Bills from [today] on, soonest first. A monthly bill whose date has passed moves on to its next month. */
+internal fun billsAhead(bills: List<Bill>, today: LocalDate): List<DueBill> = bills.mapNotNull { b ->
+    val first = try {
+        LocalDate.parse(b.due)
+    } catch (e: DateTimeParseException) {
+        Log.e("medieval", "Treasury: a bill has a bad date (${e.javaClass.simpleName})")
+        return@mapNotNull null
+    }
+    var day = first
+    if (b.monthly && day < today) {
+        // counted from the first date, so a bill on the 31st does not drift to the 28th for good
+        var n = ChronoUnit.MONTHS.between(first, today)
+        day = first.plusMonths(n)
+        while (day < today) day = first.plusMonths(++n)
+    }
+    if (day < today) null else DueBill(b, day)
+}.sortedBy { it.day }
+
+/** "today", "tomorrow", "Saturday" within a week, else "Jan 13". */
+internal fun dueWhen(day: LocalDate, today: LocalDate): String = when (ChronoUnit.DAYS.between(today, day)) {
+    0L -> "today"
+    1L -> "tomorrow"
+    in 2L..6L -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+    else -> day.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))
+}
+
+/** "$10.50", "$10", "~$10" for an estimate, nothing when the amount is not known. */
+internal fun billAmount(b: Bill): String {
+    val a = b.amount ?: return ""
+    val f = NumberFormat.getCurrencyInstance(Locale.US)
+    if (a % 1.0 == 0.0) f.maximumFractionDigits = 0
+    return (if (b.about) "~" else "") + f.format(a)
+}
+
+@Composable
+internal fun BillsDialog(due: List<DueBill>, today: LocalDate, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        title = { Text("Bills ahead") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                due.forEach { d ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(d.bill.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Medieval.TextBright)
+                            Text(
+                                dueWhen(d.day, today).replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Text(billAmount(d.bill), color = Medieval.Gold)
+                    }
+                }
+                Text(
+                    "These are dates to watch. The launcher can't tell when a bill has been paid.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+    )
+}

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -73,19 +74,15 @@ internal object MedievalHomeComponent : ScaffoldComponent() {
         val paletteContext = LocalContext.current
         remember(paletteContext) { Medieval.palette = readPalette(paletteContext) }
         remember(paletteContext) { Corners.style = readCornerStyle(paletteContext) }
+        val leather = rememberLeather()
         var commandOpen by remember { mutableStateOf(false) }
         BoxWithConstraints(
             modifier = modifier
                 .background(Medieval.Ink)
                 .drawBehind {
-                    drawRect(
-                        Brush.radialGradient(
-                            0f to Medieval.BgMid,
-                            0.82f to Medieval.BgEdge,
-                            center = Offset(size.width * 0.5f, size.height * 0.42f),
-                            radius = size.width * 0.9f,
-                        )
-                    )
+                    // T26: leather, lit by the orb (a third down in portrait, in the middle in landscape)
+                    val tall = size.height > size.width
+                    drawLeather(leather, Offset(size.width / 2f, size.height * (if (tall) 0.39f else 0.4f)), size.maxDimension * 0.52f)
                 }
                 .pointerInput(Unit) {},
         ) {
@@ -184,7 +181,6 @@ internal object MedievalHomeComponent : ScaffoldComponent() {
             HideStatusBarWhileHome()
             RotationAnimationEffect()
             MedievalPill(notifications, hasNotificationAccess == true)
-            GrainAndVignette(Modifier.fillMaxSize())
         }
     }
 }
@@ -223,31 +219,35 @@ private fun MedievalStage(
     }
 }
 
-/** Portrait, exactly as before: everything below the header is laid out on a 361 wide body drawn 8% larger. */
+/** Portrait (T26): the book cover, with every section placed in stage units. */
 @Composable
 private fun PortraitSections(vm: MedievalHomeVM, glide: RotateGlide, header: @Composable () -> Unit, onCommandOpen: () -> Unit) {
-    @Composable
-    fun Body(sec: Sec, content: @Composable () -> Unit) = glide.Section(sec) {
+    BookCover()
+    glide.Section(Sec.Header, header)
+    glide.Section(Sec.Treasury) { TreasuryPanel() }
+    glide.Section(Sec.Oracle) {
+        // the orb zone is drawn around its own centre (180, 206); here that centre sits at (195, 326)
         Box(
             Modifier
-                .at(0f, BodyTop)
-                .requiredSize(BodyWidth.dp, BodyHeight.dp)
+                .at(195f - 180f * BookOrbScale, 326f - 206f * BookOrbScale)
+                .size(361.dp, 340.dp)
                 .graphicsLayer {
-                    scaleX = BodyScale
-                    scaleY = BodyScale
+                    scaleX = BookOrbScale
+                    scaleY = BookOrbScale
                     transformOrigin = TransformOrigin(0f, 0f)
                 }
-        ) { content() }
+        ) { OracleOrb() }
+        ShieldsRising(vm)
     }
-    glide.Section(Sec.Header, header)
-    Body(Sec.Treasury) { TreasuryPanel() }
-    Body(Sec.Pennants) { Pennants() }
-    Body(Sec.Oracle) { OracleOrb(); ShieldsRising(vm) }
-    Body(Sec.Ledger) { Ledger(vm) }
-    Body(Sec.Dispatches) { Dispatches(vm) }
-    Body(Sec.Command) { CommandBar(onCommandOpen) }
-    Body(Sec.Dock) { Dock() }
+    glide.Section(Sec.Pennants) { Pennants() }
+    glide.Section(Sec.Ledger) { Ledger(vm) }
+    glide.Section(Sec.Dispatches) { Dispatches(vm) }
+    glide.Section(Sec.Command) { CommandBar(onCommandOpen) }
+    glide.Section(Sec.Dock) { Dock() }
 }
+
+/** Ring radius 104 instead of 86. */
+private const val BookOrbScale = 104f / 86f
 
 /**
  * Landscape layout D (S6, on S1's three columns): left column header, Treasury, pennants; middle orb with
@@ -316,10 +316,6 @@ internal const val TreasuryLayoutWidth = 205f
 internal fun Modifier.overflowTopStart(): Modifier = wrapContentSize(Alignment.TopStart, unbounded = true)
 
 private const val OracleScale = 0.9f
-private const val BodyScale = BodyScaleF
-private const val BodyWidth = 361f
-private const val BodyHeight = 640f + BodyLift / BodyScaleF
-private const val BodyTop = HeaderTop + 120f - BodyLift
 
 /** The four shields rise with the welcome (S7); a plain box on the whole body, so positions inside do not change. */
 @Composable

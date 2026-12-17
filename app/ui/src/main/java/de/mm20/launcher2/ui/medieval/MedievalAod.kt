@@ -206,6 +206,15 @@ internal fun AodSettingsContent(
                     )
                 }
                 AodCard {
+                    Text("The picture behind everything", style = MaterialTheme.typography.titleSmall, color = Medieval.Gold)
+                    Text(
+                        "Android shows its own wallpaper for a moment when apps open and in the list of recent apps. This makes it the same leather as Home.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Medieval.Text,
+                    )
+                    BookWallpaperButtons()
+                }
+                AodCard {
                     Text(
                         "Today is ${today.replaceFirstChar { it.uppercase() }}'s day. This is today's picture:",
                         style = MaterialTheme.typography.bodyMedium,

@@ -40,7 +40,15 @@ internal fun OracleScrollRow(entry: ScrollEntry, all: List<ScrollEntry>) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     var drag by remember(entry.time) { mutableFloatStateOf(0f) }
-    Row(
+    if (!LocalLandscape.current) {
+        BookDispatchRow(
+            entry.time, "Claude", entry.text.replace('\n', ' '),
+            Instant.ofEpochMilli(entry.time).atZone(ZoneId.systemDefault()).let {
+                it.format(DateTimeFormatter.ofPattern(if (it.toLocalDate() == java.time.LocalDate.now()) "h:mm a" else "EEE"))
+            },
+            onOpen = { open = true }, onDismiss = { ScrollStore.dismissLatest(context) },
+        )
+    } else Row(
         Modifier
             .width((LocalColumnWidth.current - if (LocalLandscape.current) 24f else 64f).dp)
             .graphicsLayer {

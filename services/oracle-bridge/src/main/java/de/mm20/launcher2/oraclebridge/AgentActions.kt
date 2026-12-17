@@ -69,6 +69,7 @@ class AgentActions(private val agent: OracleAgentService) : KoinComponent {
         "/notifs" -> ok("notifications" to notifs())
         "/adb" -> ok("adb" to OracleAgentService.ensureAdbWifi(agent))
         "/scroll" -> scroll(method, p)
+        "/bills" -> bills(method, p)
         else -> AgentResult.Json(BridgeServer.json("error" to "unknown path $path"), 404)
     }
 
@@ -267,6 +268,21 @@ class AgentActions(private val agent: OracleAgentService) : KoinComponent {
         val arr = JSONArray()
         ScrollStore.entries.value.forEach { arr.put(JSONObject().put("text", it.text).put("time", it.time)) }
         return ok("entries" to arr)
+    }
+
+    /** The owner's bills for the Treasury (T26). GET lists them; POST {bills:[...]} replaces the list ([] empties it). */
+    private fun bills(method: String, p: JSONObject): AgentResult {
+        BillStore.load(agent)
+        if (method == "POST") {
+            val arr = p.optJSONArray("bills") ?: return fail("send {bills:[{name, amount, about, due, monthly}]}")
+            try {
+                BillStore.replace(agent, arr)
+            } catch (e: Exception) {
+                Log.e(Tag, "bills: list refused (${e.javaClass.simpleName})")
+                return fail("a bill needs a name and a due date like 2026-12-31")
+            }
+        }
+        return ok("bills" to BillStore.toJson(BillStore.bills.value))
     }
 
     private fun notifs(): JSONArray {

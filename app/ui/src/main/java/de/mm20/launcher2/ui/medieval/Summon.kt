@@ -46,12 +46,15 @@ internal fun summonToClaude(context: Context, text: String) {
     } catch (e: Exception) {
         Log.e("medieval", "SUMMON: could not copy the question to the clipboard", e)
     }
-    val intent = Intent(Intent.ACTION_SEND).apply {
+    fun shareTo(app: String) = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, question)
-        setPackage(ClaudePackage)
+        setPackage(app)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
+    // Claude Duet first, but only if it accepts shared text; otherwise the Claude app
+    val duet = shareTo(DuetPackage)
+    val intent = if (duet.resolveActivity(context.packageManager) != null) duet else shareTo(ClaudePackage)
     try {
         context.startActivity(intent)
         Toast.makeText(context, "Copied. Paste if needed.", Toast.LENGTH_SHORT).show()

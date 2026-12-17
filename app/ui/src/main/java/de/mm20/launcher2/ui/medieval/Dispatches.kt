@@ -138,6 +138,89 @@ private fun DispatchRow(n: Notification, first: Boolean, onOpen: () -> Unit, onD
     }
 }
 
+/** The app's name in one short word for the gold column ("Google Play Store" is cut with an ellipsis). */
+private fun senderName(context: Context, packageName: String): String = try {
+    val pm = context.packageManager
+    pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+} catch (e: Exception) {
+    Log.e("medieval", "No name for $packageName", e)
+    packageName.substringAfterLast('.')
+}
+
+/** Dispatches on the inlaid page (T26): two lines, sender in gold, no app icons. */
+@Composable
+private fun BookDispatches(
+    dispatches: List<Notification>,
+    scroll: List<de.mm20.launcher2.oraclebridge.ScrollEntry>,
+    hasAccess: Boolean?,
+    glow: androidx.compose.runtime.State<Float>,
+    vm: MedievalHomeVM,
+) {
+    val context = LocalContext.current
+    // T9: a new dispatch warms the lower half of the page once
+    Box(Modifier.at(21f, 634f).size(348.dp, 97.dp).drawBehind {
+        val k = bump(glow.value, 0f, 1f)
+        if (k > 0f) drawRect(GlowGold.copy(alpha = 0.16f * k))
+    })
+    BookHeading("Dispatches", Modifier.at(36f, 639f))
+    val rows = 2 - (if (scroll.isEmpty()) 0 else 1)
+    val more = if (hasAccess == false) 0 else (dispatches.size - rows).coerceAtLeast(0)
+    if (more > 0) {
+        MText("$more more", 15f, Book.Sub, Modifier.at(254f, 644f).width(100.dp), italic = true, align = androidx.compose.ui.text.style.TextAlign.End)
+    }
+    Column(Modifier.at(36f, 668f).width(318.dp)) {
+        scroll.lastOrNull()?.let { OracleScrollRow(it, scroll) }
+        when {
+            hasAccess == false -> MText(
+                "Tap to show your notifications", 18f, Book.Ink,
+                Modifier.clickable {
+                    (context as? AppCompatActivity)?.let {
+                        vm.permissionsManager.requestPermission(it, PermissionGroup.Notifications)
+                    }
+                },
+                lineHeight = 29f,
+            )
+            dispatches.isEmpty() && scroll.isEmpty() -> MText("All quiet", 18f, Book.Sub, lineHeight = 29f)
+            else -> dispatches.take(rows).forEach { n ->
+                val name = remember(n.packageName) { senderName(context, n.packageName) }
+                val line = listOfNotNull(n.dispatchTitle(), n.dispatchText()).joinToString(": ")
+                BookDispatchRow(
+                    n.key, name, line, timeLabel(context, n.postTime),
+                    onOpen = { openDispatch(context, n) }, onDismiss = { vm.dismissNotification(n) },
+                )
+            }
+        }
+    }
+}
+
+/** One dispatch line: tap opens it, a swipe to either side dismisses it. */
+@Composable
+internal fun BookDispatchRow(key: Any, name: String, line: String, time: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    var drag by remember(key) { mutableFloatStateOf(0f) }
+    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    Row(
+        Modifier
+            .size(318.dp, 29.dp)
+            .graphicsLayer {
+                translationX = drag
+                alpha = 1f - (abs(drag) / (3f * DismissDistance)).coerceIn(0f, 0.6f)
+            }
+            .pointerInput(key) {
+                detectHorizontalDragGestures(
+                    onDragEnd = { if (abs(drag) > DismissDistance) dismiss() else drag = 0f },
+                    onDragCancel = { drag = 0f },
+                    onHorizontalDrag = { _, delta -> drag += delta },
+                )
+            }
+            .clickable(onClick = onOpen),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MText(name, 18f, Book.Gold, Modifier.width(90.dp).padding(end = 6.dp))
+        MText(line, 18f, Book.Ink, Modifier.weight(1f))
+        MText(time, 15f, Book.Sub, Modifier.padding(start = 8.dp))
+    }
+}
+
 /** Dispatches: the phone's active notifications, newest first. */
 @Composable
 internal fun Dispatches(vm: MedievalHomeVM) {
@@ -151,6 +234,11 @@ internal fun Dispatches(vm: MedievalHomeVM) {
     val glow = rememberOneShot(
         rememberRises(dispatches.maxOfOrNull { it.postTime } ?: 0L), 1_800L, LocalMotion.current.ambient,
     )
+
+    if (!LocalLandscape.current) {
+        BookDispatches(dispatches, scroll, hasAccess, glow, vm)
+        return
+    }
 
     Panel(top = 454f, height = if (LocalLandscape.current) 143f else 90f + BodyLift / BodyScaleF, ribbon = "Dispatches") {
         Box(Modifier.matchParentSize().drawBehind {

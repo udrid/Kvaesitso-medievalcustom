@@ -26,7 +26,6 @@ import kotlin.math.sin
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,8 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import de.mm20.launcher2.ui.R
 
-/** Package name of the Claude Android app. UNVERIFIED until the owner tests the orb on the phone. */
+/** The Claude Android app: the fallback when Claude Duet is not installed. */
 internal const val ClaudePackage = "com.anthropic.claude"
+
+/** Claude Duet: what the orb opens (owner, 2026-12-16). */
+internal const val DuetPackage = "com.anthropic.aibo"
 
 private val RingPhrases = listOf("NOSCE TE IPSUM", "SAPERE AUDE", "LUX ET VERITAS")
 
@@ -103,20 +105,10 @@ private fun DrawScope.ringCross(cx: Float, cy: Float, radius: Float, deg: Float,
     drawPath(p, color)
 }
 
-/*
- * Engraved metal (owner's pick T9, docs/design/T9-ring.html style 2): every letter and cross is drawn
- * three times, a light edge just below, a dark lip just above and the darker metal of the cut on top,
- * then a thin dark line inside the cut. Offsets are in ring units, straight down the screen.
- */
-private val EngraveLight get() = Medieval.GoldLight.copy(alpha = 0.5f)
-private val EngraveDark = Color(0xD9000000)
-private val EngraveCut get() = Medieval.palette.pennantB
-private val EngraveLine = Color(0x73000000)
-private const val EngraveLightDy = 0.65f
-private const val EngraveDarkDy = -0.45f
+/** The band behind the inscription. */
+private val BandInk get() = androidx.compose.ui.graphics.lerp(Medieval.Ink, Medieval.OxbloodDark, 0.12f).copy(alpha = 0.86f)
 
-
-/** The Oracle: ring with inscription, glowing orb, label. Tap opens the Claude app. */
+/** The Oracle: ring with inscription, glowing orb, label. Tap opens Claude Duet, or the Claude app without it. */
 @Composable
 internal fun OracleOrb() {
     val context = LocalContext.current
@@ -132,7 +124,18 @@ internal fun OracleOrb() {
     // ring with inscription (176 x 176 on the body stage, drawn 8% larger with the body)
     Canvas(Modifier.at(92f, 118f).size(176.dp)) {
         val k = size.width / 176f
-        drawCircle(Medieval.GoldDark, radius = RingOuter * k, center = center, style = Stroke(1.5f * k))
+        // the halo goes under the band, so it does not tint the gold letters
+        drawCircle(
+            Brush.radialGradient(0.6f to OrbHalo, 1f to Color.Transparent, center = center, radius = 104f * k),
+            radius = 104f * k,
+        )
+        // T26: the inscription band is dark so the gold letters read on leather; the rim is brass
+        drawCircle(BandInk, radius = (RingOuter + RingInner) / 2f * k, center = center, style = Stroke((RingOuter - RingInner) * k))
+        drawCircle(
+            Book.brass(Offset(20f * k, 20f * k), Offset(156f * k, 156f * k)),
+            radius = RingOuter * k, center = center, style = Stroke(2.2f * k),
+        )
+        drawCircle(Medieval.GoldDeep, radius = (RingOuter - 3.4f) * k, center = center, style = Stroke(0.6f * k))
         drawCircle(Medieval.GoldLine.copy(alpha = 0.75f), radius = RingInner * k, center = center, style = Stroke(1f * k))
         val bandMiddle = (RingOuter + RingInner) / 2f * k
         val c = size.width / 2f
@@ -162,19 +165,14 @@ internal fun OracleOrb() {
                 }
                 native.restore()
             }
-            phrases(EngraveLight, EngraveLightDy)
-            phrases(EngraveDark, EngraveDarkDy)
-            phrases(EngraveCut, 0f)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 0.5f * k
-            phrases(EngraveLine, 0f)
+            phrases(Color.Black, 0.8f)
+            phrases(Book.Gold, 0f)
         }
-        // a small cross in the middle of each gap, engraved the same way
+        // a small cross in the middle of each gap, in the same gold
         for (i in 0 until 3) {
             val deg = -30f + 120f * i
-            ringCross(c, c, bandMiddle, deg, 3.6f * k, EngraveLight, EngraveLightDy * k)
-            ringCross(c, c, bandMiddle, deg, 3.6f * k, EngraveDark, EngraveDarkDy * k)
-            ringCross(c, c, bandMiddle, deg, 3.6f * k, EngraveCut)
+            ringCross(c, c, bandMiddle, deg, 3.8f * k, Color.Black, 0.8f * k)
+            ringCross(c, c, bandMiddle, deg, 3.8f * k, Book.Gold)
         }
     }
 
@@ -191,18 +189,6 @@ internal fun OracleOrb() {
         Modifier
             .at(118f, 144f)
             .size(124.dp)
-            .drawBehind {
-                drawCircle(
-                    Brush.radialGradient(
-                        0.6f to OrbHalo,
-                        1f to Color.Transparent,
-                        center = center,
-                        radius = size.width * 0.75f,
-                    ),
-                    radius = size.width * 0.75f,
-                )
-            }
-            // after the halo, so the flash's layer does not cut the halo square
             .tapReaction(tap)
             .clip(CircleShape)
             .border(2.dp, Medieval.GoldDeep, CircleShape)
@@ -213,13 +199,14 @@ internal fun OracleOrb() {
 }
 
 internal fun openClaude(context: android.content.Context) {
-    val intent = context.packageManager.getLaunchIntentForPackage(ClaudePackage)
+    val pm = context.packageManager
+    val intent = pm.getLaunchIntentForPackage(DuetPackage) ?: pm.getLaunchIntentForPackage(ClaudePackage)
     if (intent == null) {
-        Log.e("medieval", "Claude app ($ClaudePackage) has no launch intent")
+        Log.e("medieval", "neither Claude Duet ($DuetPackage) nor the Claude app ($ClaudePackage) has a launch intent")
         Toast.makeText(context, "The Claude app is not installed", Toast.LENGTH_SHORT).show()
         return
     }
-    launchSafely(context, intent, "the Claude app")
+    launchSafely(context, intent, "Claude")
 }
 
 /** Duration of one sweep of the ring light, and the rest before the next (20 s in all). */

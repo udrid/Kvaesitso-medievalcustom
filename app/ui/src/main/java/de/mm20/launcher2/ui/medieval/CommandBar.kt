@@ -1,6 +1,9 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +23,14 @@ internal fun CommandBar(onOpen: () -> Unit) {
     val context = LocalContext.current
     val searchVM: SearchVM = viewModel()
     val land = LocalLandscape.current
+    if (!land) {
+        // T26: a line on the inlaid page; Summon stays in the typing layer that a tap opens
+        Box(Modifier.at(21f, 593f).size(348.dp, 40.dp).clickable(onClick = onOpen)) {
+            SvgIcon(MedievalIcons.Quill, 21f, Book.Gold, Modifier.at(16f, 9f), strokeWidth = 1.7f)
+            MText("Command the Oracle…", 19f, Book.Sub, Modifier.at(49f, 7f), italic = true)
+        }
+        return
+    }
     Panel(top = 404f, height = 44f, onClick = onOpen) {
         SummonButton(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 8.dp)) {
             summonToClaude(context, searchVM.searchQuery.value)

@@ -132,12 +132,13 @@ internal fun medallion(p: Planet): List<Part> {
 /** The weather scene starts at x=272 of the header; the rule on its right ends here (6 clear) and mirrored ornaments must fit before it. */
 internal const val RuleEnd = 266f
 
-private fun fits(rx: Float, extent: Float) = rx + extent <= RuleEnd
+/** [end]: where the right half of the rule stops (the whole 346 in portrait since T26, which has no weather scene). */
 
-internal fun dayRule(p: Planet): List<Part> {
+internal fun dayRule(p: Planet, end: Float = RuleEnd): List<Part> {
+    fun fits(rx: Float, extent: Float) = rx + extent <= end
     val w = 346f
     val c = 173f
-    val out = mutableListOf(prim("M0 7H${c - 34}M${c + 34} 7H$RuleEnd", stroke = Medieval.GoldLine, width = 1f))
+    val out = mutableListOf(prim("M0 7H${c - 34}M${c + 34} 7H$end", stroke = Medieval.GoldLine, width = 1f))
     when (p) {
         Planet.Sol -> {
             for (i in 1..6) {

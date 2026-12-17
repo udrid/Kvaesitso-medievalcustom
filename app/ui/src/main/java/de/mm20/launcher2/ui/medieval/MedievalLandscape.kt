@@ -38,16 +38,16 @@ internal enum class Sec { Header, Treasury, Pennants, Oracle, Ledger, Command, D
 
 internal class SRect(val x: Float, val y: Float, val w: Float, val h: Float)
 
-/** Where each section sits on the portrait stage (body units * 1.08 + body top). */
+/** Where each section sits on the portrait stage (T26 Bound Book). */
 private val PortraitRects = mapOf(
-    Sec.Header to SRect(22f, 30f, 346f, 94f),
-    Sec.Treasury to SRect(17f, 142f, 355f, 60f),
-    Sec.Pennants to SRect(15f, 211f, 358f, 67f),
-    Sec.Oracle to SRect(0f, 269f, 390f, 220f),
-    Sec.Ledger to SRect(17f, 498f, 355f, 73f),
-    Sec.Command to SRect(17f, 578f, 355f, 48f),
-    Sec.Dispatches to SRect(17f, 632f, 355f, 105f),
-    Sec.Dock to SRect(0f, 745f, 390f, 90f),
+    Sec.Header to SRect(22f, 36f, 346f, 94f),
+    Sec.Treasury to SRect(28f, 144f, 334f, 50f),
+    Sec.Pennants to SRect(26f, 457f, 338f, 22f),
+    Sec.Oracle to SRect(20f, 212f, 350f, 236f),
+    Sec.Ledger to SRect(20f, 500f, 350f, 92f),
+    Sec.Command to SRect(20f, 592f, 350f, 41f),
+    Sec.Dispatches to SRect(20f, 633f, 350f, 99f),
+    Sec.Dock to SRect(19f, 736f, 352f, 86f),
     // S6: the Forecast strip is landscape only; in portrait it sits (invisible) at the orb so it grows out of it on a turn
     Sec.Forecast to SRect(95f, 380f, 200f, 20f),
     Sec.Recent to SRect(17f, 600f, 200f, 20f),

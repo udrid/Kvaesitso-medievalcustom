@@ -73,9 +73,51 @@ private fun RowScope.WaxSeal(index: Int, icon: List<String>, name: String, label
     }
 }
 
+/** A pressed wax seal on the book cover (T26), with its name under it. */
+@Composable
+private fun BookSeal(index: Int, icon: List<String>, name: String, label: String, intent: () -> Intent) {
+    val context = LocalContext.current
+    val tap = rememberTapReaction()
+    val welcome = LocalWelcome.current
+    val density = LocalDensity.current.density
+    val wax = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(WaxPath).toPath() }
+    val x = 27f + index * 90f
+    Box(
+        Modifier
+            .at(x, 736f)
+            .size(66.dp)
+            .tapReaction(tap, press = true)
+            .clickable(interactionSource = tap.source, indication = null) { tap.open { launchSafely(context, intent(), name) } },
+        contentAlignment = Alignment.Center,
+    ) {
+        WaxPicture(index)
+        SvgIcon(icon, 25f, Book.Ink, strokeWidth = 1.7f)
+        Canvas(Modifier.size(58.dp)) { welcomeSealHalves(index, welcome.ms, wax) }
+    }
+    MText(
+        label, 15.5f, Book.Ink,
+        Modifier.at(x - 8f, 800f).width(82.dp).graphicsLayer {
+            if (welcome.playing) {
+                alpha = welcome.alpha(Rise.Dock)
+                translationY = welcome.lift(Rise.Dock) * density
+            }
+        },
+        align = androidx.compose.ui.text.style.TextAlign.Center, shadow = BookShadow,
+    )
+}
+
 /** Divider ornament and four oxblood wax seals: Herald, Portrait, Road, Smithy. */
 @Composable
 internal fun Dock() {
+    if (!LocalLandscape.current) {
+        BookSeal(0, MedievalIcons.Phone, "Phone", "Herald") { Intent(Intent.ACTION_DIAL) }
+        BookSeal(1, MedievalIcons.Camera, "Camera", "Portrait") { Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA) }
+        BookSeal(2, MedievalIcons.Compass, "Browser", "Road") {
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
+        }
+        BookSeal(3, MedievalIcons.Anvil, "Settings", "Smithy") { Intent(Settings.ACTION_SETTINGS) }
+        return
+    }
     val width = LocalColumnWidth.current
     val welcome = LocalWelcome.current
     Canvas(

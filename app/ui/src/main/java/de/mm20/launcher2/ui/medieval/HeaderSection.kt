@@ -47,9 +47,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DateTextStyle
 import java.util.Locale
 
-/** Top of the T4 header on the stage; the divider sits 80 below it and the status row 98 below it. */
-internal const val HeaderTop = 30f
-
 /** T16: the body sits this many stage units closer to the header; Dispatches grows and the dock moves down by the same amount (in body units) so the dock stays put. */
 internal const val BodyLift = 8f
 internal const val BodyScaleF = 1.08f
@@ -98,20 +95,24 @@ private const val WeatherMinSp = 10f
 
 /** Weather line that fits [width] whole: full text shrunk to 10 sp, else the short form shrunk to 10 sp, else ellipsis. */
 @Composable
-private fun WeatherLine(f: Forecast, width: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun WeatherLine(
+    f: Forecast, width: androidx.compose.ui.unit.Dp, modifier: Modifier,
+    maxSp: Float = WeatherMaxSp, minSp: Float = WeatherMinSp, bookColor: Color? = null,
+) {
+    val book = bookColor != null
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = LocalDensity.current
-    val temp = weatherTemp(f)
+    val temp = weatherTemp(f).let { if (book) it.replace(" ·", "") else it }
     val fit = remember(f.temperature, f.condition, density) {
         val maxPx = with(density) { width.toPx() }
         fun widthAt(text: String, sp: Float) = measurer.measure(
             text,
-            TextStyle(fontFamily = Medieval.FellEnglish, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontSize = sp.sp),
+            TextStyle(fontFamily = Medieval.FellEnglish, fontStyle = if (book) androidx.compose.ui.text.font.FontStyle.Normal else androidx.compose.ui.text.font.FontStyle.Italic, fontSize = sp.sp),
             maxLines = 1, softWrap = false,
         ).size.width
         fun biggest(text: String): Float? {
-            var sp = WeatherMaxSp
-            while (sp >= WeatherMinSp) {
+            var sp = maxSp
+            while (sp >= minSp) {
                 if (widthAt(text, sp) <= maxPx) return sp
                 sp -= 0.5f
             }
@@ -121,9 +122,12 @@ private fun WeatherLine(f: Forecast, width: androidx.compose.ui.unit.Dp, modifie
         val short = temp + shortCondition(f.condition)
         biggest(full)?.let { return@remember full to it }
         biggest(short)?.let { return@remember short to it }
-        short to WeatherMinSp
+        short to minSp
     }
-    MText(fit.first, fit.second, Medieval.WeatherGrey, modifier.width(width), italic = true, align = TextAlign.End, lineHeight = 14f)
+    MText(
+        fit.first, fit.second, bookColor ?: Medieval.WeatherGrey, modifier.width(width), italic = !book, align = TextAlign.End,
+        lineHeight = if (book) 22f else 14f, shadow = if (book) BookShadow else null,
+    )
 }
 
 private val CapShadow get() = Medieval.palette.capShadow
@@ -205,7 +209,8 @@ internal fun HeaderSection(
     val pattern = if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm"
     val clock = now.format(DateTimeFormatter.ofPattern(pattern))
     val medallionParts = remember(planet, Medieval.palette) { medallion(planet) }
-    val ruleParts = remember(planet, Medieval.palette) { dayRule(planet) }
+    val land = LocalLandscape.current
+    val ruleParts = remember(planet, Medieval.palette, land) { dayRule(planet, if (land) RuleEnd else 346f) }
 
     if (LocalLandscape.current) {
         // S1 landscape: the same pieces in the 222 wide left column: day line, weekday and date with the
@@ -271,47 +276,38 @@ internal fun HeaderSection(
         return
     }
 
+    // T26 portrait: the weekday and its painted letter, the day's medallion, clock and weather, drawn a little larger.
     // Owner choice 2026-10-26: long-press the header opens the launcher settings.
     Box(
-        Modifier.at(22f, HeaderTop).size(346.dp, 80.dp)
+        Modifier.at(22f, 36f).size(346.dp, 78.dp)
             .combinedClickable(onClick = {}, onLongClick = { launchSafely(context, settingsIntent(context, null), "launcher settings") }),
     ) {
-        Cap("Day of ${planet.label}", size = 8.5f, color = Medieval.GoldDeep, spacingEm = 0.3f)
-        Row(Modifier.offset(y = 10.dp)) {
-            DropCap(dayName.take(1), shimmer)
-            Box(Modifier.padding(start = 6.dp)) {
-                Text(
-                    dayName.drop(1), Modifier.offset(y = 16.dp), maxLines = 1,
-                    style = TextStyle(
-                        fontFamily = Medieval.Gothic, fontSize = 29.sp, lineHeight = 29.sp,
-                        color = Medieval.Parchment, shadow = Shadow(Color.Black, Offset(0f, LocalDensity.current.density), 0f),
-                    ),
-                )
-                Cap(date, Modifier.offset(y = 54.dp), size = 10f, spacingEm = 0.2f)
-            }
-        }
-        VectorCanvas(
-            medallionParts, 88f, Modifier.offset(185.dp, 2.dp).size(88.dp, 70.dp),
-            originX = -44f, originY = -35f,
+        Box(Modifier.offset(3.dp, 0.dp)) { DropCap(dayName.take(1), shimmer) }
+        Text(
+            dayName.drop(1), Modifier.offset(82.dp, 10.dp), maxLines = 1,
+            style = TextStyle(
+                fontFamily = Medieval.Gothic, fontSize = 32.sp, lineHeight = 34.sp, color = Book.Ink, shadow = BookShadow,
+            ),
         )
-        Column(
-            Modifier.align(Alignment.TopEnd),
-            horizontalAlignment = Alignment.End,
-        ) {
-            MText(clock, 29f, Medieval.TextBright, lineHeight = 31f)
-            val needsSetup = forecast == null
-            if (forecast != null) WeatherLine(forecast, 74.dp, Modifier.padding(top = 2.dp)) else MText(
-                when (status) {
-                    WeatherStatus.SetUp -> "Tap to set up weather"
-                    WeatherStatus.AllowLocation -> "Allow location"
-                    WeatherStatus.Unavailable -> "Weather unavailable"
-                    WeatherStatus.NoCoverage -> "No weather for your area"
-                    else -> "Fetching weather…"
-                },
-                if (needsSetup) 11.5f else 12.5f, Medieval.WeatherGrey,
-                Modifier.padding(top = 2.dp).width(if (needsSetup) 84.dp else 74.dp)
-                    .let {
-                        if (needsSetup) it.clickable {
+        MText(date.replace(" of ", " "), 17f, Book.Sub, Modifier.offset(84.dp, 49.dp).width(136.dp), lineHeight = 22f, shadow = BookShadow)
+        VectorCanvas(medallionParts, 88f, Modifier.offset(198.dp, 8.dp).size(76.dp, 61.dp), originX = -44f, originY = -35f)
+        Column(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp), horizontalAlignment = Alignment.End) {
+            MText(clock, 31f, Book.Ink, lineHeight = 36f, shadow = BookShadow)
+            if (forecast != null) {
+                WeatherLine(forecast, 76.dp, Modifier.padding(top = 2.dp), 16f, 12.5f, Book.Sub)
+            } else {
+                val setUp = status == WeatherStatus.SetUp || status == WeatherStatus.AllowLocation
+                MText(
+                    when (status) {
+                        WeatherStatus.SetUp -> "Set up weather"
+                        WeatherStatus.AllowLocation -> "Allow location"
+                        WeatherStatus.Unavailable -> "No weather"
+                        WeatherStatus.NoCoverage -> "No forecast"
+                        else -> "Fetching…"
+                    },
+                    13f, Book.Sub,
+                    Modifier.padding(top = 2.dp).width(96.dp).let {
+                        if (setUp) it.clickable {
                             val activity = context as? AppCompatActivity
                             if (status == WeatherStatus.AllowLocation && activity != null) {
                                 onAllowLocation(activity)
@@ -320,12 +316,12 @@ internal fun HeaderSection(
                             }
                         } else it
                     },
-                italic = true, align = TextAlign.End, maxLines = if (needsSetup) 2 else 1, lineHeight = if (needsSetup) 13f else 14f,
-            )
-            WeatherScene(forecast, now.toInstant().toEpochMilli(), Modifier.padding(top = 3.dp))
+                    align = TextAlign.End, lineHeight = 22f, shadow = BookShadow,
+                )
+            }
         }
     }
-    VectorCanvas(ruleParts, 346f, Modifier.at(22f, HeaderTop + 80f).size(346.dp, 14.dp))
+    VectorCanvas(ruleParts, 346f, Modifier.at(22f, 116f).size(346.dp, 14.dp))
 }
 
 /** Opens the launcher's own settings, or one of its screens when [route] is given. */

@@ -57,7 +57,11 @@ private class ShieldSlot(
     val labelX: Float,
     val labelY: Float,
     val defaultPackages: List<String>,
-)
+) {
+    /** Portrait place on the book cover (T26), stage units. */
+    val bookX = if (index % 2 == 0) 20f else 304f
+    val bookY = if (index < 2) 220f else 340f
+}
 
 private val Slots = listOf(
     ShieldSlot(0, 18f, 136f, 7f, 212f, listOf("com.twitter.android")),
@@ -164,10 +168,11 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
     val count = if (pkg == null) 0 else notifications.count { it.packageName == pkg }
     // tracked here, not in the badge, so the first notification (badge appearing) also swells
     val swell = rememberOneShot(rememberRises(count.toLong()), 1_800L, LocalMotion.current.ambient)
+    val land = LocalLandscape.current
     Box(
         Modifier
-            .at(slot.x, slot.y)
-            .size(62.dp, 72.dp)
+            .at(if (land) slot.x else slot.bookX, if (land) slot.y else slot.bookY)
+            .size(if (land) 62.dp else 66.dp, if (land) 72.dp else 66.dp)
             .tapReaction(tap)
             .combinedClickable(
                 interactionSource = tap.source,
@@ -185,6 +190,23 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
                 onLongClick = onPick,
             )
     ) {
+        if (!land) {
+            BrassBoss()
+            Box(Modifier.matchParentSize().graphicsLayer { scaleX = 1.16f; scaleY = 1.16f }, contentAlignment = Alignment.Center) {
+                if (pkg == null) MText("+", 24f, Book.Sub) else ShieldEmblem(pkg, label)
+            }
+            if (count > 0) {
+                BossCount(
+                    count,
+                    Modifier.align(Alignment.TopEnd).offset(1.dp, (-2).dp).graphicsLayer {
+                        val s = 1f + 0.35f * bump(swell.value, 0f, 0.55f) + 0.15f * bump(swell.value, 0.55f, 1f)
+                        scaleX = s
+                        scaleY = s
+                    },
+                )
+            }
+            return@Box
+        }
         ShieldBody()
         if (count > 0) Badge(count, swell, Modifier.align(Alignment.TopEnd).offset(3.dp, (-5).dp))
         Box(Modifier.fillMaxWidth().padding(top = 22.dp), contentAlignment = Alignment.TopCenter) {
@@ -194,6 +216,13 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
             }
         }
     }
+    if (!land) {
+        MText(
+            label, 16.5f, Book.Ink, Modifier.at(slot.bookX - 12f, slot.bookY + 67f).width(90.dp),
+            align = TextAlign.Center, shadow = BookShadow,
+        )
+        return
+    }
     MText(
         label.uppercase(), 10f, Medieval.Label,
         Modifier.at(slot.labelX, slot.labelY).width(84.dp),
@@ -201,7 +230,7 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
     )
 }
 
-/** Four heater shields around the orb. Tap opens the app, long-press (or tap on empty) picks one. */
+/** Four apps around the orb: brass bosses in portrait, heater shields in landscape. Tap opens the app, long-press (or tap on empty) picks one. */
 @Composable
 internal fun Shields(vm: MedievalHomeVM) {
     val context = LocalContext.current

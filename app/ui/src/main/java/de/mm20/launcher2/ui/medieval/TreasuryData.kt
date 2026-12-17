@@ -1,6 +1,7 @@
 package de.mm20.launcher2.ui.medieval
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -8,7 +9,10 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,6 +21,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+/** One linked account. [counted] is the owner's tick in the accounts dialog. */
+data class TreasuryAccount(val id: String, val name: String, val bank: String, val balance: Double, val counted: Boolean = true)
 
 /** What the Treasury panel shows (T2, owner 2026-11-23: total = net worth, quest = pay off debt). */
 data class TreasuryState(
@@ -27,7 +34,12 @@ data class TreasuryState(
     val debtStart: Double? = null,
     val updated: Long = 0L,
     val error: String? = null,
+    val accounts: List<TreasuryAccount> = emptyList(),
 ) {
+    /** Money on hand: every counted account that is not below zero (T26, "In hand"). */
+    val inHand: Double?
+        get() = if (accounts.isEmpty()) null else accounts.filter { it.counted && it.balance > 0 }.sumOf { it.balance }
+
     val progress: Float?
         get() {
             val s = debtStart ?: return null
@@ -53,8 +65,11 @@ object TreasuryData {
     private const val KeyNet = "net"
     private const val KeyDebt = "debt"
     private const val KeyUpdated = "updated"
+    private const val KeyAccounts = "accounts"
+    private const val KeySkipped = "skipped"
     private const val KeyAlias = "deliverance_treasury"
     private const val StaleMs = 6 * 60 * 60 * 1000L
+    private const val RetryMs = 60 * 60 * 1000L
 
     private val _state = MutableStateFlow(TreasuryState())
     val state: StateFlow<TreasuryState> = _state
@@ -72,14 +87,56 @@ object TreasuryData {
             debt = p.getString(KeyDebt, null)?.toDoubleOrNull(),
             debtStart = p.getString(KeyDebtStart, null)?.toDoubleOrNull(),
             updated = p.getLong(KeyUpdated, 0L),
+            accounts = readAccounts(p),
         )
+    }
+
+    /** True when [text] decodes to a SimpleFIN claim address (https). Says nothing about whether it was used. */
+    fun looksLikeToken(text: String): Boolean = claimUrl(text) != null
+
+    private fun claimUrl(text: String): String? = try {
+        String(Base64.decode(text.trim(), Base64.DEFAULT)).trim().takeIf { it.startsWith("https://") }
+    } catch (e: IllegalArgumentException) {
+        Log.e("medieval", "treasury: the pasted text is not a token (${e.javaClass.simpleName})")
+        null
+    }
+
+    private fun readAccounts(p: SharedPreferences): List<TreasuryAccount> {
+        val raw = p.getString(KeyAccounts, null) ?: return emptyList()
+        val skipped = p.getStringSet(KeySkipped, null).orEmpty()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                val id = o.getString("id")
+                TreasuryAccount(id, o.getString("name"), o.getString("bank"), o.getDouble("balance"), id !in skipped)
+            }
+        } catch (e: Exception) {
+            Log.e("medieval", "treasury: saved accounts unreadable (${e.javaClass.simpleName})")
+            emptyList()
+        }
+    }
+
+    /** Ticks an account in or out. The debt quest starts over, since the debt now covers other accounts. */
+    fun setCounted(c: Context, id: String, counted: Boolean) {
+        load(c)
+        val s = _state.value
+        val list = s.accounts.map { if (it.id == id) it.copy(counted = counted) else it }
+        // accounts the bank left out of the last answer keep their tick as it was
+        val skipped = prefs(c).getStringSet(KeySkipped, null).orEmpty() - list.map { it.id }.toSet() +
+            list.filter { !it.counted }.map { it.id }
+        val debt = list.filter { it.counted && it.balance < 0 }.sumOf { -it.balance }
+        val net = list.filter { it.counted }.sumOf { it.balance }
+        prefs(c).edit().putStringSet(KeySkipped, skipped)
+            .putString(KeyNet, net.toString()).putString(KeyDebt, debt.toString())
+            .putString(KeyDebtStart, debt.toString()).apply()
+        _state.value = s.copy(netWorth = net, debt = debt, debtStart = debt, accounts = list)
     }
 
     /** Claims the Setup Token (POST to the decoded claim URL) and saves the Access URL. Returns an error text or null. */
     suspend fun connect(c: Context, setupToken: String): String? = withContext(Dispatchers.IO) {
         try {
-            val claimUrl = String(Base64.decode(setupToken.trim(), Base64.DEFAULT)).trim()
-            if (!claimUrl.startsWith("https://")) return@withContext "That doesn't look like a SimpleFIN setup token."
+            val claimUrl = claimUrl(setupToken) ?: return@withContext "That doesn't look like a SimpleFIN setup token."
             val conn = (URL(claimUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
@@ -95,7 +152,7 @@ object TreasuryData {
             refresh(c, force = true)
             null
         } catch (e: Exception) {
-            Log.e("medieval", "treasury connect failed", e)
+            Log.e("medieval", "treasury connect failed (${e.javaClass.simpleName})")
             "Could not connect: ${e.javaClass.simpleName}"
         }
     }
@@ -105,12 +162,21 @@ object TreasuryData {
         _state.value = TreasuryState()
     }
 
-    /** Fetches balances if the last fetch is older than 6 hours (or [force]). */
-    suspend fun refresh(c: Context, force: Boolean = false) = withContext(Dispatchers.IO) {
+    private val refreshing = Mutex()
+    @Volatile private var lastTry = 0L
+
+    /** Fetches balances if the last fetch is older than 6 hours (or [force]); after a failure it waits an hour. */
+    suspend fun refresh(c: Context, force: Boolean = false): Unit = withContext(Dispatchers.IO) {
+        refreshing.withLock { fetch(c, force) }
+    }
+
+    private fun fetch(c: Context, force: Boolean) {
         load(c)
         val p = prefs(c)
-        val enc = p.getString(KeyAccess, null) ?: return@withContext
-        if (!force && System.currentTimeMillis() - p.getLong(KeyUpdated, 0L) < StaleMs) return@withContext
+        val enc = p.getString(KeyAccess, null) ?: return
+        val started = System.currentTimeMillis()
+        if (!force && (started - p.getLong(KeyUpdated, 0L) < StaleMs || started - lastTry in 0 until RetryMs)) return
+        lastTry = started
         try {
             val access = URL(decrypt(enc))
             val userInfo = access.userInfo ?: throw IllegalStateException("access URL has no credentials")
@@ -122,28 +188,41 @@ object TreasuryData {
             val code = conn.responseCode
             if (code != 200) {
                 val msg = when (code) { 402 -> "SimpleFIN subscription needs payment"; 403 -> "SimpleFIN access was revoked"; else -> "SimpleFIN answered $code" }
-                _state.value = _state.value.copy(error = msg)
-                return@withContext
+                if (p.getString(KeyAccess, null) == enc) _state.value = _state.value.copy(error = msg)
+                return
             }
             val json = JSONObject(conn.inputStream.bufferedReader().readText())
             val accounts = json.optJSONArray("accounts")
-            var net = 0.0
-            var debt = 0.0
+            // the bank's name is in "connections" (protocol 2) or in the account's "org" (protocol 1)
+            val banks = mutableMapOf<String, String>()
+            json.optJSONArray("connections")?.let { cs ->
+                for (i in 0 until cs.length()) cs.optJSONObject(i)?.let { banks[it.optString("conn_id")] = it.optString("name") }
+            }
+            val skipped = p.getStringSet(KeySkipped, null).orEmpty()
+            val list = mutableListOf<TreasuryAccount>()
             for (i in 0 until (accounts?.length() ?: 0)) {
-                val bal = accounts!!.getJSONObject(i).optString("balance").toDoubleOrNull() ?: continue
-                net += bal
-                if (bal < 0) debt += -bal
+                val a = accounts!!.getJSONObject(i)
+                val bal = a.optString("balance").toDoubleOrNull() ?: continue
+                val bank = banks[a.optString("conn_id")] ?: a.optJSONObject("org")?.optString("name").orEmpty()
+                val id = a.optString("conn_id") + "/" + a.optString("id")
+                list += TreasuryAccount(id, a.optString("name").ifBlank { "Account ${i + 1}" }, bank, bal, id !in skipped)
+            }
+            if (p.getString(KeyAccess, null) != enc) return // disconnected while the answer was on its way
+            val net = list.filter { it.counted }.sumOf { it.balance }
+            val debt = list.filter { it.counted && it.balance < 0 }.sumOf { -it.balance }
+            val saved = JSONArray().also { arr ->
+                list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("bank", it.bank).put("balance", it.balance)) }
             }
             val errList = json.optJSONArray("errlist")
             val err = if (errList != null && errList.length() > 0) errList.getJSONObject(0).optString("msg").take(120) else null
             val start = p.getString(KeyDebtStart, null)?.toDoubleOrNull() ?: debt
             val now = System.currentTimeMillis()
-            p.edit().putString(KeyNet, net.toString()).putString(KeyDebt, debt.toString())
+            p.edit().putString(KeyAccounts, saved.toString()).putString(KeyNet, net.toString()).putString(KeyDebt, debt.toString())
                 .putString(KeyDebtStart, maxOf(start, debt).toString()).putLong(KeyUpdated, now).apply()
-            _state.value = TreasuryState(true, net, debt, maxOf(start, debt), now, err)
+            _state.value = TreasuryState(true, net, debt, maxOf(start, debt), now, err, list)
         } catch (e: Exception) {
-            Log.e("medieval", "treasury refresh failed", e)
-            _state.value = _state.value.copy(error = "Could not refresh")
+            Log.e("medieval", "treasury refresh failed (${e.javaClass.simpleName})")
+            if (p.getString(KeyAccess, null) == enc) _state.value = _state.value.copy(error = "Could not refresh")
         }
     }
 

@@ -68,6 +68,7 @@ internal fun MText(
     align: TextAlign? = null,
     maxLines: Int = 1,
     lineHeight: Float = 0f,
+    shadow: androidx.compose.ui.graphics.Shadow? = null,
 ) {
     Text(
         text = text,
@@ -81,7 +82,7 @@ internal fun MText(
         textAlign = align,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        style = if (lineHeight > 0f) TextStyle(lineHeight = lineHeight.sp) else TextStyle(),
+        style = if (lineHeight > 0f) TextStyle(lineHeight = lineHeight.sp, shadow = shadow) else TextStyle(shadow = shadow),
     )
 }
 

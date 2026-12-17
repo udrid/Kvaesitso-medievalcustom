@@ -1,0 +1,70 @@
+# Format version: 1.0
+name = "Bound Book"
+author = "Deliverance"
+id = "i.deliverance.boundbook"
+version = 2
+description = "Oxblood leather, ivory letters and old gold, to match the Deliverance Home."
+
+[options]
+auto_borders = true
+center_hints = false
+roundedness = 0.22
+scale_text = 1.16
+scale_hints = 1.05
+weight_text = 400
+weight_hints = 500
+
+[options.font]
+font = "BookType.ttf"
+
+[options.background]
+image = "leather.jpg"
+opacity = 1.0
+action_bar_opacity = 0.35
+cropping = [0.0, 0.0, 1.0, 1.0]
+
+[colors]
+primary = "#8f2519"
+on_primary = "#fff0d2"
+primary_container = "#4a1811"
+on_primary_container = "#f6ead0"
+inverse_primary = "#e6c379"
+secondary = "#e6c379"
+on_secondary = "#24140a"
+secondary_container = "#4a2e17"
+on_secondary_container = "#f3dca6"
+tertiary = "#c99a4e"
+on_tertiary = "#1c1006"
+tertiary_container = "#3d2612"
+on_tertiary_container = "#f3dca6"
+background = "#140907"
+on_background = "#f6ead0"
+surface = "#1b0d0a"
+on_surface = "#fbf2dc"
+surface_variant = "#33201a"
+on_surface_variant = "#d6c298"
+surface_tint = "#8f2519"
+inverse_surface = "#f6ead0"
+inverse_on_surface = "#24140a"
+error = "#f08a6c"
+on_error = "#2a0a04"
+error_container = "#5e1a10"
+on_error_container = "#ffdccb"
+outline = "#a37b3fcc"
+outline_variant = "#a37b3f66"
+scrim = "#000000"
+surface_bright = "#3a241c"
+surface_dim = "#120806"
+surface_container = "#22120e"
+surface_container_high = "#2c1812"
+surface_container_highest = "#382019"
+surface_container_low = "#1b0d0a"
+surface_container_lowest = "#0f0605"
+keyboard_surface = "#1b0d0a"
+keyboard_surface_dim = "#140907"
+keyboard_container = "#43271ef0"
+keyboard_container_variant = "#5e3d1cf5"
+on_keyboard_container = "#fbf2dc"
+keyboard_press = "#a5301f"
+keyboard_container_pressed = "#a5301fcc"
+on_keyboard_container_pressed = "#fff0d2"

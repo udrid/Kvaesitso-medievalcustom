@@ -34,10 +34,14 @@ fun AlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
 ) {
+    if (LocalDialogInline.current) return DialogPanel(confirmButton, modifier, dismissButton, icon, title, text)
     Dialog(onDismissRequest = onDismissRequest) {
         DialogPanel(confirmButton, modifier, dismissButton, icon, title, text)
     }
 }
+
+/** Screenshot tests only: draws the dialog in place, without a window of its own. */
+internal val LocalDialogInline = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** The dialog body (split out so screenshot tests can render it without a window). */
 @Composable

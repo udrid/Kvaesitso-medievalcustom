@@ -9,7 +9,11 @@ import android.os.Environment
 import android.os.StatFs
 import android.util.Log
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -136,7 +140,17 @@ internal fun Pennants() {
     // gold rises from 20 C (empty) to 50 C (full)
     val heatFraction = v.batteryTempC?.let { (it - 20f) / 30f } ?: 0f
     val land = LocalLandscape.current
-    val xs = if (land) LandscapePennantX else PennantX
+    if (!land) {
+        // T26: one quiet line of text under the orb
+        Row(Modifier.at(26f, 457f).width(338.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            BookVital("Vigor", v.batteryPercent?.toString() ?: "-")
+            BookVital("Stores", v.storageFreePercent?.toString() ?: "-")
+            BookVital("Wits", v.memoryFreePercent?.toString() ?: "-")
+            BookVital("Heat", heatText)
+        }
+        return
+    }
+    val xs = LandscapePennantX
     Box(if (land) Modifier.overflowTopStart().requiredSize(247.dp, 144.dp).graphicsLayer { scaleX = PennantsLandscapeScale; scaleY = PennantsLandscapeScale; transformOrigin = TransformOrigin(0f, 0f) } else Modifier) {
         Pennant(xs[0], "VIGOR", v.batteryPercent?.toString() ?: "-", (v.batteryPercent ?: 0) / 100f, Medieval.palette.pennantA, land)
         Pennant(xs[1], "STORES", v.storageFreePercent?.toString() ?: "-", (v.storageFreePercent ?: 0) / 100f, Medieval.palette.pennantB, land)
@@ -145,11 +159,13 @@ internal fun Pennants() {
     }
 }
 
-/**
- * Pennant left edges. The flag shape inside the 58 wide box runs from x 2 to 56, so the outer
- * flags' visible edges meet the panel edges (16 and 345) and the gaps between the four are equal.
- */
-private val PennantX = List(4) { 14f + it * (289f - 14f) / 3f }
+@Composable
+private fun BookVital(label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        MText(label, 16.5f, Book.Sub, shadow = BookShadow)
+        MText(value, 16f, Book.Ink, font = Medieval.Cinzel, bold = true, shadow = BookShadow)
+    }
+}
 
 /** Landscape (S1): the row is laid out 247 wide and drawn at 0.94 so it fills the 232 wide left column (S6). */
 internal const val PennantsLandscapeScale = 0.94f

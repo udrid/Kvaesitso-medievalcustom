@@ -83,6 +83,30 @@ private fun LedgerRow(
     }
 }
 
+/** One line of the ledger on the inlaid page (T26): the time in gold, then the event. */
+@Composable
+private fun BookLedgerRow(time: String, title: String, pulse: State<Float>? = null, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.width(318.dp).let { if (onClick != null) it.clickable(onClick = onClick) else it },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (time.isNotEmpty()) {
+            MText(
+                time, 19f, Book.Gold,
+                Modifier.width(62.dp).graphicsLayer {
+                    // T9: the time pulses twice when its event is 15 minutes away
+                    val p = pulse?.value ?: 0f
+                    val s = 1f + 0.18f * bump(p, 0f, 0.6f) + 0.1f * bump(p, 0.6f, 1f)
+                    scaleX = s
+                    scaleY = s
+                },
+                lineHeight = 25f,
+            )
+        }
+        MText(title, 19f, Book.Ink, Modifier.weight(1f), lineHeight = 25f)
+    }
+}
+
 /** Today's Ledger: the next two calendar events. */
 @Composable
 internal fun Ledger(vm: MedievalHomeVM) {
@@ -112,6 +136,24 @@ internal fun Ledger(vm: MedievalHomeVM) {
             }
             delay(30_000L)
         }
+    }
+
+    if (!LocalLandscape.current) {
+        BookHeading("Today's ledger", Modifier.at(36f, 507f))
+        Column(Modifier.at(36f, 534f).width(318.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            when {
+                hasPermission == false -> BookLedgerRow("", "Tap to show your calendar") {
+                    (context as? AppCompatActivity)?.let {
+                        vm.permissionsManager.requestPermission(it, PermissionGroup.Calendar)
+                    }
+                }
+                upcoming.isEmpty() -> BookLedgerRow("", "Nothing ahead")
+                else -> upcoming.forEach { e ->
+                    BookLedgerRow(timeLabel(context, e), e.label, if (e.key == pulseKey) pulse else null)
+                }
+            }
+        }
+        return
     }
 
     Panel(top = 330f, height = if (LocalLandscape.current) 126f else 68f, ribbon = "Today's Ledger") {

@@ -1,0 +1,17 @@
+# Phone checklist: Bound Book Home
+
+1. Press Home. You should see dark red leather, brass corners and the orb. Nothing is cut off at the top or bottom.
+2. Tap the orb. Claude Duet opens.
+3. Tap the coin when it says "Tap to connect". A box with a Paste button opens. Copy a fresh SimpleFIN token first, tap
+   Paste, then Connect. The box closes and the coin shows four dots.
+4. Tap the coin. Your money shows for 10 seconds, then hides.
+5. Hold the coin. Your accounts are listed by name. Untick one: the total changes.
+6. Tap the bill on the right. The list of coming bills opens.
+7. Swipe a dispatch sideways. It goes away.
+8. Hold one of the four round app buttons. You can pick another app.
+9. Turn the phone sideways and back. Nothing overlaps.
+10. Settings > Lock screen and always-on display > "Make it leather". Then open the recent apps list.
+    Your old picture should NOT show any more. Your lock screen picture should NOT change.
+11. Restart the phone. Home looks the same, and your accounts and bills are still there.
+
+Tell me the number of any step that goes wrong and what you saw.
