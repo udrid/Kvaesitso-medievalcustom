@@ -227,8 +227,13 @@ class T26Shots {
         val two = listOf("One", "Two").map { Bill(it, 40.0, false, d.toString(), true, also = listOf("Guild of Lamps")) }
         val first = creditFor(two, emptyList(), PaymentSign("Guild of Lamps", d, "Seen in a notice"))!!
         assertEquals(null, creditFor(two, listOf(first), PaymentSign("GUILD OF LAMPS", d.plusDays(1), "Seen at your bank", 40.0)))
-        // a second notice of its own does pay the other one
-        assertEquals("Two", creditFor(two, listOf(first), PaymentSign("Guild of Lamps", d.plusDays(2), "Seen in a notice"))?.name)
+        // the bank's list is read again at every refresh
+        val line = PaymentSign("GUILD OF LAMPS", d.plusDays(1), "Seen at your bank", 40.0)
+        assertEquals(null, creditFor(two, listOf(creditFor(two, emptyList(), line)!!), line))
+        // a payment the laptop already reported for one of them
+        assertEquals(null, creditFor(listOf(two[0].copy(paidOn = d.toString()), two[1]), emptyList(), line))
+        // the next month's payment counts again
+        assertEquals("Two", creditFor(two, listOf(first), PaymentSign("Guild of Lamps", d.plusDays(15), "Seen in a notice"))?.name)
     }
 
     @Test

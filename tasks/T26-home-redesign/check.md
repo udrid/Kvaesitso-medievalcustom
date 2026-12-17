@@ -1,3 +1,32 @@
+# T26 re-check of the fixes (d7e3467e2): FIX FIRST, one item left
+
+Read 2026-12-17 in the main checkout. No build, no phone. The test results are the coordinator's, not run here.
+
+## Should fix
+1. `BillWatch.kt:97-101`: the SAME payment, read again, still marks the second bill of one payee. The echo check only looks at
+   other sources (`p.how != sign.how`), but the bank's last 14 days come back with every refresh (about every 6 hours), and
+   notices still on the phone are read again when the launcher restarts. First read: bill One is paid. Second read of the same
+   line: One is skipped as an echo, so Two is marked. Certain from the code; it needs two bills that share a payee name, with the
+   second due no more than 21 days after the payment and an amount that fits. It was there before this commit too; the first check missed it.
+   A bill's own `paidOn` has the same gap: the line for a payment already in the list can mark the other bill.
+   Fix: drop `p.how != sign.how &&`, and also return null when any named bill's `paidOn` is within the 10 days. A real second
+   payment to that payee within 10 days then needs a tap on "Paid", which is the safe side.
+   Test: credit the same bank sign twice with two same-payee bills; only one may be paid. The line "a second notice of its own
+   does pay the other one" in `onePaymentNeverPaysTwoBills` has to change to null.
+
+## The fixes that hold
+- Lock picture: a copy is made unless it is still our orb; without a copy a second tap is needed; a refused restore keeps the copy;
+  the copy goes through a temp file; set and restore cannot overlap, even after leaving the page. The busy flag is always released.
+- Email then bank marks one bill only. Interest and fee lines are skipped; card purchases still count (deliberate).
+- The picked letter clears on close, Home and stop. "Waiting on you" refreshes on return. First icons load off the main thread.
+- Ribbons are clean and the forecast clears its stitching (seen in home-landscape.png). Claude is out of "Recently used".
+- Buttons: the hide fills the whole button, at least 44 units high, and that whole area takes the touch.
+- Undone records stay; the double permission is gone; the notes and testlist are updated.
+
+## Not seen
+- The new "Recently used" spacing with apps in it: the current picture shows the empty panel.
+
+---
 # T26 final check, rounds 2 and 3: FIX FIRST
 
 Checked 2026-12-16: a126701e1..80d8349c4 (d8931832d, 80d8349c4), in a separate worktree. No emulator, no phone.

@@ -93,18 +93,13 @@ private fun amountFits(bill: Bill, paid: Double?): Boolean {
 
 /** The bill this sign pays, or null: it must name the bill, fit its amount, be near its date and not be an echo. */
 internal fun creditFor(bills: List<Bill>, payments: List<BillPayment>, sign: PaymentSign): BillPayment? {
-    // two bills with one payee: the bank line of a payment already seen in a notice must not mark the other bill
     val named = bills.filter { namesBill(it, sign.words) }
-    val echo = payments.any { p ->
-        p.how != sign.how && named.any { it.name == p.name } &&
-            day(p.on)?.let { abs(ChronoUnit.DAYS.between(it, sign.on)) <= SamePaymentDays } == true
-    }
-    if (echo) return null
-    return named.filter { b ->
-        amountFits(b, sign.amount) &&
-            (listOfNotNull(b.paidOn) + payments.filter { it.name == b.name }.map { it.on })
-                .mapNotNull(::day).none { abs(ChronoUnit.DAYS.between(it, sign.on)) <= SamePaymentDays }
-    }.mapNotNull { b ->
+    // The same payment comes by many times: the notice, the bank, and the bank's list again at every refresh. So one seen
+    // for any bill this sign names ends it here, or it would move on to the next bill with the same payee.
+    val names = named.map { it.name }
+    val seen = named.mapNotNull { it.paidOn } + payments.filter { it.name in names }.map { it.on }
+    if (seen.mapNotNull(::day).any { abs(ChronoUnit.DAYS.between(it, sign.on)) <= SamePaymentDays }) return null
+    return named.filter { amountFits(it, sign.amount) }.mapNotNull { b ->
         // the oldest unpaid one first: a late payment belongs to the bill that is late
         billDays(b, sign.on.minusDays(LateDays), sign.on.plusDays(EarlyDays)).firstOrNull { !isPaid(payments, b, it) }?.let { b to it }
     }.minByOrNull { abs(ChronoUnit.DAYS.between(sign.on, it.second)) }
