@@ -27,3 +27,5 @@ Third round:
 17. Hold an app there: "Pin to the top" works. Tap Timer, then 1: a one-minute timer starts.
 18. Tap the search line and type. The results are on leather. There is no Claude button; only the orb opens Claude.
 19. Lock the phone and wake it: leather with the orb, and the clock is easy to read. The always-on picture shows the same ring.
+20. On Home there is NO second way into Claude, and the swipe-up page does NOT open on the letter you picked last time.
+21. Settings > Lock screen and always-on display > "Put my old wallpaper back" (only shown when a copy was kept): your old lock picture returns.

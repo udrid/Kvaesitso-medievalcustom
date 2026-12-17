@@ -241,8 +241,13 @@ object TreasuryData {
             val amount = t.optString("amount").toDoubleOrNull()?.takeIf { it < 0 } ?: return@mapNotNull null
             val at = t.optLong("transacted_at").takeIf { it > 0 } ?: t.optLong("posted").takeIf { it > 0 } ?: (nowMs / 1000)
             val words = listOf("payee", "description", "memo").map { t.optString(it) }.filter { it.isNotBlank() }.joinToString(" . ")
+            if (isBankCharge(words)) return@mapNotNull null
             PaymentSign(words, Instant.ofEpochSecond(at).atZone(ZoneId.systemDefault()).toLocalDate(), "Seen at your bank", -amount)
         }
+
+    /** Interest and fees a bank takes carry its name too, but they pay no bill. */
+    private fun isBankCharge(words: String): Boolean =
+        plainWords(words).let { t -> listOf(" interest ", " fee ", " fees ", " finance charge ").any { it in t } }
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

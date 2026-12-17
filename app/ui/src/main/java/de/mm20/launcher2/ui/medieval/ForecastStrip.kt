@@ -79,7 +79,7 @@ internal fun ForecastStrip(vm: MedievalHomeVM) {
     val fmt = remember(pattern) { DateTimeFormatter.ofPattern(pattern, Locale.getDefault()) }
     val w = LocalColumnWidth.current
     val inner = w - 24f
-    Panel(top = 0f, height = 58f, ribbon = "Forecast") {
+    Panel(top = 0f, height = 62f, ribbon = "Forecast") {
         if (shown.isEmpty()) {
             MText(
                 when (vm.weatherStatus) {
@@ -93,7 +93,7 @@ internal fun ForecastStrip(vm: MedievalHomeVM) {
                 11f, Medieval.WeatherGrey, Modifier.at(12f, 24f).width(inner.dp), italic = true, align = TextAlign.Center,
             )
         } else {
-            Row(Modifier.at(12f, 14f).width(inner.dp)) {
+            Row(Modifier.at(12f, 13f).width(inner.dp)) {
                 shown.forEach { f ->
                     Cell(f, Instant.ofEpochMilli(f.timestamp).atZone(ZoneId.systemDefault()).format(fmt).uppercase(), inner / Cells)
                 }

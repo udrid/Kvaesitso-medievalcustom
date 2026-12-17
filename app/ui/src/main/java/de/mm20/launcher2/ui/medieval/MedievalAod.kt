@@ -162,10 +162,20 @@ fun AodSettingsScreen() {
     var status by remember { mutableStateOf<String?>(null) }
     var lockStatus by remember { mutableStateOf<String?>(null) }
     var canRestore by remember { mutableStateOf(hasLockBackup(context)) }
+    var again by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // drawing the pictures takes a moment, so it never runs on the screen's own thread
     fun <T> run(work: (Context) -> T, done: (T) -> Unit) {
-        scope.launch { done(withContext(Dispatchers.IO) { work(context.applicationContext) }) }
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                done(withContext(Dispatchers.IO) { work(context.applicationContext) })
+            } finally {
+                busy = false
+            }
+        }
     }
     val today = remember { todayName() }
     AodSettingsContent(
@@ -177,11 +187,14 @@ fun AodSettingsScreen() {
         onOpenSettings = { openAodSettings(context) },
         lockStatus = lockStatus,
         canRestore = canRestore,
+        askAgain = again,
+        busy = busy,
         onSetLock = {
-            run(::setOrbAsLockWallpaper) { lockStatus = it.message; canRestore = hasLockBackup(context) }
+            val sure = again
+            run({ setOrbAsLockWallpaper(it, sure) }) { lockStatus = it.message; again = it.needsSecondTap; canRestore = hasLockBackup(context) }
         },
         onRestoreLock = {
-            run(::restoreLockWallpaper) { lockStatus = it.message; canRestore = hasLockBackup(context) }
+            run(::restoreLockWallpaper) { lockStatus = it.message; again = false; canRestore = hasLockBackup(context) }
         },
     )
 }
@@ -195,6 +208,8 @@ internal fun AodSettingsContent(
     onOpenSettings: () -> Unit,
     lockStatus: String? = null,
     canRestore: Boolean = false,
+    askAgain: Boolean = false,
+    busy: Boolean = false,
     onSetLock: () -> Unit = {},
     onSavePlain: () -> Unit = {},
     onRestoreLock: () -> Unit = {},
@@ -210,9 +225,9 @@ internal fun AodSettingsContent(
                         color = Medieval.Text,
                     )
                     LockPreview()
-                    Button(onClick = onSetLock, modifier = Modifier.fillMaxWidth()) { Text("Set the orb as my lock screen") }
+                    Button(onClick = onSetLock, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (askAgain) "Yes, change it anyway" else "Set the orb as my lock screen") }
                     if (canRestore) {
-                        OutlinedButton(onClick = onRestoreLock, modifier = Modifier.fillMaxWidth()) { Text("Put my old wallpaper back") }
+                        OutlinedButton(onClick = onRestoreLock, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Put my old wallpaper back") }
                     }
                     Text(
                         lockStatus ?: "Nothing has been changed yet.",
@@ -236,9 +251,9 @@ internal fun AodSettingsContent(
                         color = Medieval.Text,
                     )
                     AodPreview("plain")
-                    Button(onClick = onSavePlain, modifier = Modifier.fillMaxWidth()) { Text("Save this picture to Gallery") }
-                    OutlinedButton(onClick = onSaveToday, modifier = Modifier.fillMaxWidth()) { Text("Save ${today.replaceFirstChar { it.uppercase() }}, today's own") }
-                    OutlinedButton(onClick = onSaveAll, modifier = Modifier.fillMaxWidth()) { Text("Save all eight") }
+                    Button(onClick = onSavePlain, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Save this picture to Gallery") }
+                    OutlinedButton(onClick = onSaveToday, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Save ${today.replaceFirstChar { it.uppercase() }}, today's own") }
+                    OutlinedButton(onClick = onSaveAll, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Save all eight") }
                     Text(
                         status ?: "The pictures go into the folder Pictures/$Folder. No permission is needed.",
                         style = MaterialTheme.typography.bodySmall,

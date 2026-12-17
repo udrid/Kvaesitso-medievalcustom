@@ -21,7 +21,7 @@ Not legal advice. Everything marked CHECK must be verified with a lawyer or the 
 | Treasury panel (placeholders now; SimpleFIN later) | `TreasuryPanel.kt` | GPL code | A paid add-on feature | Financial data: SimpleFIN terms, privacy, security and possibly regulation; never store bank logins; ask for the price before using it |
 | Forecast panel look [M] (S6, landscape option C/D, preview only) | `docs/design/S6-landscape-fill.html`; later `medieval/` | Own art; data is the same weather provider | Extra weather-scene styles as a paid pack, with the palette packs | Same provider terms as the Weather row |
 | Weather | Bright Sky (DWD open data), later optional providers | Third party | none | CHECK each provider's terms for commercial use (attribution; some require a licence or a contact string) |
-| Claude link (SUMMON, orb opens the Claude app) | `Summon.kt` | Uses the public Claude app only | none | No API key is used; a paid feature that calls the Claude API would need Anthropic's commercial terms and per-user keys |
+| Claude link (the orb opens Claude) | `Orb.kt` | Uses the public Claude app only | none | No API key is used; a paid feature that calls the Claude API would need Anthropic's commercial terms and per-user keys |
 
 ## Rules for threads
 - When a task creates something sellable, add one row here (what, where, licence, idea, risk). Mark parts [M] in `docs/design/DESIGN-SYSTEM.md`.

@@ -122,15 +122,21 @@ internal fun nextWeather(hourly: List<Forecast>, now: Long, hours: Int = 12): Pa
     return wet(next)?.let { it to next.timestamp }
 }
 
-/** The page wired to the phone. [onLock] holds the launcher's swipes while the search layer is open. */
+/** The page wired to the phone. [closed] counts how often it was swiped away; [onLock] holds the launcher's swipes while the search layer is open. */
 @Composable
-internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, onLock: (Boolean) -> Unit = {}) {
+internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, closed: Int = 0, onLock: (Boolean) -> Unit = {}) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     var apps by remember { mutableStateOf<List<HubApp>>(emptyList()) }
     LaunchedEffect(tick) {
-        val found = HubAppsForTests?.invoke() ?: withContext(Dispatchers.Default) { AppCategories.installed(context) }
+        val found = HubAppsForTests?.invoke() ?: withContext(Dispatchers.Default) {
+            AppGlyphs.retryMissing()
+            // the marks shown first are read here, not while the page is drawn
+            (HubPrefs.stars(context) + UsageCounter.likely(context, LocalTime.now().hour)).distinct().take(10)
+                .forEach { if (ShieldEmblems.forPackage(it) == null) AppGlyphs.get(context, it) }
+            AppCategories.installed(context)
+        }
         apps = found
         // ready before the thumb gets to a letter
         if (HubAppsForTests == null) withContext(Dispatchers.Default) {
@@ -141,7 +147,7 @@ internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, onLock: (Boole
     LaunchedEffect(searching) { onLock(searching) }
     CompositionLocalProvider(LocalMotion provides rememberMotion()) {
         Box(modifier.fillMaxSize().leatherPage(dim = 0.12f)) {
-            Satchel(apps, tick, scroll, onChanged = { tick++ }) { searching = true }
+            Satchel(apps, tick, scroll, onChanged = { tick++ }, closed = closed) { searching = true }
             AnimatedVisibility(searching, enter = fadeIn(tween(120)), exit = fadeOut(tween(100))) {
                 CommandOverlay { searching = false }
             }
@@ -150,10 +156,13 @@ internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, onLock: (Boole
 }
 
 @Composable
-internal fun Satchel(apps: List<HubApp>, tick: Int, scroll: ScrollState, onChanged: () -> Unit, onSearch: () -> Unit) {
+internal fun Satchel(apps: List<HubApp>, tick: Int, scroll: ScrollState, onChanged: () -> Unit, closed: Int = 0, onSearch: () -> Unit) {
     var pick by remember { mutableStateOf<Pick?>(null) }
     BackHandler(pick != null) { pick = null }
     HomePressed.Listen { pick = null }
+    // the page stays alive beside Home, so it goes back to the day whenever it is left
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { pick = null }
+    LaunchedEffect(closed) { pick = null }
     LaunchedEffect(pick) { scroll.scrollTo(0) }
     val byLetter = remember(apps) { apps.groupBy { railLetter(it.label) }.mapValues { (_, l) -> l.sortedBy { it.label.lowercase() } } }
     BoxWithConstraints(
@@ -237,7 +246,7 @@ private fun TheDay(
         SatchelHeading(partOfDay(hour).title)
         Grid(likely)
     }
-    val waiting = rememberWaiting(vm, dispatches)
+    val waiting = rememberWaiting(vm, dispatches, tick)
     SatchelHeading("Waiting on you")
     if (waiting.isEmpty()) MText("Nothing. All is well.", 18f, Book.Sub, Modifier.padding(horizontal = 10.dp), shadow = BookShadow)
     waiting.forEach { w ->
@@ -263,7 +272,7 @@ private fun SatchelHeading(text: String, big: Boolean = false) =
 
 /** Bills due within a week (or gone by unpaid), the next event, rain on its way, and messages by app. */
 @Composable
-private fun rememberWaiting(vm: MedievalHomeVM, dispatches: List<Notification>): List<Waiting> {
+private fun rememberWaiting(vm: MedievalHomeVM, dispatches: List<Notification>, tick: Int): List<Waiting> {
     val context = LocalContext.current
     remember(context) { BillStore.load(context) }
     val bills by BillStore.bills.collectAsState()
@@ -273,7 +282,7 @@ private fun rememberWaiting(vm: MedievalHomeVM, dispatches: List<Notification>):
     val events = vm.events
     val hourly = vm.hourly
     if (showBills) BillsDialog(bills, payments, today) { showBills = false }
-    return remember(dispatches, bills, payments, today, events, hourly) {
+    return remember(dispatches, bills, payments, today, events, hourly, tick) {
         val now = System.currentTimeMillis()
         buildList {
             billsMissed(bills, today, payments).take(1).forEach {

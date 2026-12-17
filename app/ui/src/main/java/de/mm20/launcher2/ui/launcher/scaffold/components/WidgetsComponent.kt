@@ -71,6 +71,7 @@ internal class WidgetsComponent(
     }
 
     private val scrollState = ScrollState(0)
+    private var closed by mutableIntStateOf(0)
 
     override val isAtTop: State<Boolean?> = derivedStateOf {
         !scrollState.canScrollBackward
@@ -95,7 +96,7 @@ internal class WidgetsComponent(
         if (target == WidgetScreenTarget.Default) {
             // Deliverance T26: the swipe-up page. Widgets keep the launcher's other widget pages.
             val satchelScope = rememberCoroutineScope()
-            de.mm20.launcher2.ui.medieval.SatchelPage(modifier, scrollState) { locked ->
+            de.mm20.launcher2.ui.medieval.SatchelPage(modifier, scrollState, closed) { locked ->
                 satchelScope.launch { if (locked) state.lock() else state.unlock() }
             }
             return
@@ -174,5 +175,6 @@ internal class WidgetsComponent(
     override suspend fun onDismiss(state: LauncherScaffoldState) {
         super.onDismiss(state)
         scrollState.scrollTo(0)
+        closed++
     }
 }

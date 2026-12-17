@@ -143,11 +143,13 @@ internal fun Panel(
         modifier
             .at(inset, top)
             .size((LocalColumnWidth.current - 2 * inset).dp, height.dp)
-            .medievalPanelBackground()
-            .medievalFrame()
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
     ) {
-        content()
+        Box(
+            Modifier.matchParentSize().medievalPanelBackground().medievalFrame()
+                .let { if (onClick != null) it.clickable(onClick = onClick) else it },
+            content = content,
+        )
+        // outside the framed box, so no edge or stitch runs through its words
         if (ribbon != null) Ribbon(ribbon, Modifier.offset(12.dp, (-10).dp))
     }
 }

@@ -51,7 +51,7 @@ internal fun RecentApps() {
     val apps = remember(tick) {
         RecentForTests?.invoke()
             ?: UsageCounter.recent(context, 8)
-                .filter { context.packageManager.getLaunchIntentForPackage(it) != null }
+                .filter { !it.isClaude() && context.packageManager.getLaunchIntentForPackage(it) != null }
                 .map { it to (recentLabel(context, it) ?: "?") }
     }.take(RecentShown)
     Panel(top = 0f, height = RecentPanelHeight, ribbon = "Recently used") {
@@ -62,7 +62,7 @@ internal fun RecentApps() {
                 italic = true, align = TextAlign.Center,
             )
         } else {
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp, start = 8.dp, end = 8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 11.dp, start = 8.dp, end = 8.dp)) {
                 apps.forEach { (pkg, label) -> RecentCell(pkg, label, Modifier.weight(1f)) }
                 repeat(RecentShown - apps.size) { Box(Modifier.weight(1f)) }
             }
@@ -90,11 +90,11 @@ private fun RecentCell(pkg: String, label: String, modifier: Modifier) {
                 },
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            ForgedShield(width = 30f)
-            Box(Modifier.graphicsLayer { scaleX = 0.62f; scaleY = 0.62f }) { ShieldEmblem(pkg, label) }
+        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+            ForgedShield(width = 27f)
+            Box(Modifier.graphicsLayer { scaleX = 0.56f; scaleY = 0.56f }) { ShieldEmblem(pkg, label) }
         }
         MText(
             label, 9.5f, Book.Ink, Modifier.fillMaxWidth().padding(horizontal = 1.dp), align = TextAlign.Center,

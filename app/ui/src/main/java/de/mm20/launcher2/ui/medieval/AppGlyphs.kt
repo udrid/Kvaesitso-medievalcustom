@@ -50,6 +50,9 @@ internal object AppGlyphs {
         }
     }
 
+    /** An app whose icon could not be read gets another try (it may have been updating). */
+    fun retryMissing() = missing.clear()
+
     internal fun make(icon: Drawable): AppGlyph {
         val bitmap = Bitmap.createBitmap(Px, Px, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)

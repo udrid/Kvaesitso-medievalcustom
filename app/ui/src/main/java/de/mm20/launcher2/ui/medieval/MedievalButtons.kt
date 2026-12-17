@@ -1,5 +1,9 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Dp
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -15,11 +19,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,20 +51,21 @@ fun Button(
 ) {
     // without colours of its own the button is a piece of red hide with a sewn edge (T26)
     val hide = rememberLeather()
-    val look = if (colors != null) modifier else modifier.graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-    androidx.compose.material3.Button(
+    val look = if (colors != null) modifier else modifier
+        .defaultMinSize(minHeight = 44.dp)
+        .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+        .clip(shape)
+        .drawBehind { drawButtonHide(hide) }
+    // the hide is drawn on the button itself, so the button must not be smaller than its touch area
+    val touch = if (colors != null) LocalMinimumInteractiveComponentSize.current else Dp.Unspecified
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides touch) { androidx.compose.material3.Button(
         onClick, look, enabled, shape,
         colors ?: ButtonDefaults.buttonColors(
             containerColor = Color.Transparent, contentColor = Book.Ink,
             disabledContainerColor = Color.Transparent, disabledContentColor = Book.Sub,
         ),
-        elevation, border, if (colors == null) PaddingValues() else contentPadding, interactionSource,
-    ) {
-        if (colors != null) content() else Row(
-            Modifier.defaultMinSize(minHeight = ButtonDefaults.MinHeight).drawBehind { drawButtonHide(hide) }.padding(contentPadding),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content,
-        )
-    }
+        elevation, border, contentPadding, interactionSource, content,
+    ) }
 }
 
 private fun DrawScope.drawButtonHide(hide: HideBrush) {

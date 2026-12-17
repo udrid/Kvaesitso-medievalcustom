@@ -124,7 +124,7 @@ class SatchelShots {
         fakeHomeFull = false
     }
 
-    private fun page(scroll: ScrollState = ScrollState(0)) = show { Box(Modifier.fillMaxSize().leatherPage(0.12f)) { Satchel(apps, 0, scroll, {}, {}) } }
+    private fun page(scroll: ScrollState = ScrollState(0)) = show { Box(Modifier.fillMaxSize().leatherPage(0.12f)) { Satchel(apps, 0, scroll, {}, onSearch = {}) } }
 
     private fun show(content: @Composable () -> Unit) {
         val owner = MedievalShots.FakeOwner()

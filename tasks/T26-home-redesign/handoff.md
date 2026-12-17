@@ -57,5 +57,5 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
   thread, shields, coin and wax (`LeatherPage.kt`, `DeliveranceTheme.kt`, `MedievalButtons.kt`).
 - **Lock screen and always-on** (`LockPictures.kt`): drawn on the phone by the same code as Home's orb and leather, in the chosen
   palette; the nine finished picture files are gone from the APK. Always-on files have new names, so older ones stay in Gallery.
-- New permission: `com.android.alarm.permission.SET_ALARM` (install-time, no prompt) so the Timer switch can start a timer.
+- The Timer switch uses `com.android.alarm.permission.SET_ALARM`, which the app already had.
 - NOT verified: all of this on the phone, the Timer and switches on One UI, smoothness of the letter rail, always-on burn-in.

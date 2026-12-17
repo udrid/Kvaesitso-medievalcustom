@@ -92,9 +92,16 @@ private fun amountFits(bill: Bill, paid: Double?): Boolean {
 }
 
 /** The bill this sign pays, or null: it must name the bill, fit its amount, be near its date and not be an echo. */
-internal fun creditFor(bills: List<Bill>, payments: List<BillPayment>, sign: PaymentSign): BillPayment? =
-    bills.filter { b ->
-        namesBill(b, sign.words) && amountFits(b, sign.amount) &&
+internal fun creditFor(bills: List<Bill>, payments: List<BillPayment>, sign: PaymentSign): BillPayment? {
+    // two bills with one payee: the bank line of a payment already seen in a notice must not mark the other bill
+    val named = bills.filter { namesBill(it, sign.words) }
+    val echo = payments.any { p ->
+        p.how != sign.how && named.any { it.name == p.name } &&
+            day(p.on)?.let { abs(ChronoUnit.DAYS.between(it, sign.on)) <= SamePaymentDays } == true
+    }
+    if (echo) return null
+    return named.filter { b ->
+        amountFits(b, sign.amount) &&
             (listOfNotNull(b.paidOn) + payments.filter { it.name == b.name }.map { it.on })
                 .mapNotNull(::day).none { abs(ChronoUnit.DAYS.between(it, sign.on)) <= SamePaymentDays }
     }.mapNotNull { b ->
@@ -102,6 +109,7 @@ internal fun creditFor(bills: List<Bill>, payments: List<BillPayment>, sign: Pay
         billDays(b, sign.on.minusDays(LateDays), sign.on.plusDays(EarlyDays)).firstOrNull { !isPaid(payments, b, it) }?.let { b to it }
     }.minByOrNull { abs(ChronoUnit.DAYS.between(sign.on, it.second)) }
         ?.let { (b, due) -> BillPayment(b.name, due.toString(), sign.on.toString(), sign.how) }
+}
 
 internal object BillWatch {
     private var started = false
@@ -146,7 +154,7 @@ internal object BillWatch {
 
     /** The owner's own mark. */
     fun mark(context: Context, bill: Bill, due: LocalDate, today: LocalDate) = BillStore.updatePayments(context) { old ->
-        old.filterNot { it.name == bill.name && it.due == due.toString() } +
+        old.filterNot { it.name == bill.name && it.due == due.toString() && !it.undone } +
             BillPayment(bill.name, due.toString(), today.toString(), "Marked by you")
     }
 

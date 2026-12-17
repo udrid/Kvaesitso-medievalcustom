@@ -63,7 +63,7 @@ internal val LandscapeRects = mapOf(
     Sec.Treasury to SRect(0f, 154f, 232f, 75f),
     Sec.Pennants to SRect(0f, 233f, 232f, 80f),
     Sec.Oracle to SRect(232f, 14f, 296f, 190f),
-    Sec.Forecast to SRect(240f, 212f, 280f, 58f),
+    Sec.Forecast to SRect(240f, 212f, 280f, 62f),
     Sec.Ledger to SRect(528f, 8f, 232f, 132f),
     Sec.Command to SRect(528f, 148f, 232f, 46f),
     Sec.Dispatches to SRect(528f, 208f, 232f, 150f),

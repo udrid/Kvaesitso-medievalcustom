@@ -222,6 +222,22 @@ class T26Shots {
     }
 
     @Test
+    fun onePaymentNeverPaysTwoBills() {
+        val d = LocalDate.of(2026, 10, 10)
+        val two = listOf("One", "Two").map { Bill(it, 40.0, false, d.toString(), true, also = listOf("Guild of Lamps")) }
+        val first = creditFor(two, emptyList(), PaymentSign("Guild of Lamps", d, "Seen in a notice"))!!
+        assertEquals(null, creditFor(two, listOf(first), PaymentSign("GUILD OF LAMPS", d.plusDays(1), "Seen at your bank", 40.0)))
+        // a second notice of its own does pay the other one
+        assertEquals("Two", creditFor(two, listOf(first), PaymentSign("Guild of Lamps", d.plusDays(2), "Seen in a notice"))?.name)
+    }
+
+    @Test
+    fun bankChargesPayNothing() {
+        val list = JSONArray("""[{"amount":"-31","description":"GUILD OF LAMPS INTEREST CHARGE"},{"amount":"-5","description":"Late fee"},{"amount":"-40","description":"GUILD OF LAMPS"}]""")
+        assertEquals(listOf(40.0), TreasuryData.paymentSigns(list, 1_700_000_000_000L).map { it.amount })
+    }
+
+    @Test
     fun paidBillMovesOn() {
         val b = listOf(Bill("A", 1.0, false, "2026-12-21", true), Bill("Once", 1.0, false, "2026-12-20", false))
         val paid = listOf(BillPayment("A", "2026-12-21", "2026-12-16", "x"), BillPayment("Once", "2026-12-20", "2026-12-16", "x"))
@@ -252,9 +268,12 @@ class T26Shots {
         BillWatch.undo(rule.activity, seen)
         assertTrue(BillStore.payments.value.single().undone)
         BillWatch.mark(rule.activity, bill, today, today)
-        assertEquals("Marked by you", BillStore.payments.value.single().how)
-        BillWatch.undo(rule.activity, BillStore.payments.value.single())
-        assertTrue(BillStore.payments.value.isEmpty())
+        assertTrue(isPaid(BillStore.payments.value, bill, today))
+        BillWatch.undo(rule.activity, BillStore.payments.value.single { !it.undone })
+        // the undone notice is still remembered, so it cannot mark the bill again
+        assertTrue(BillStore.payments.value.single().undone)
+        BillWatch.credit(rule.activity, listOf(sign("Moat Co")))
+        assertFalse(isPaid(BillStore.payments.value, bill, today))
     }
 
     @Test
