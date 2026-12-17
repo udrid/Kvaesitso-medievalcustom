@@ -83,7 +83,7 @@ class T21Shots {
         ) {
             CompositionLocalProvider(LocalCornerStyle provides Corners.style, LocalBackStack provides mockk(relaxed = true)) {
                 Box(Modifier.fillMaxSize().background(Medieval.Ink)) {
-                    GrainAndVignette(Modifier.fillMaxSize(), rim = 0.3f)
+                    LeatherPage()
                     content()
                 }
             }

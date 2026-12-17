@@ -1,8 +1,8 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.util.Log
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -95,26 +93,11 @@ private fun RecentCell(pkg: String, label: String, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(32.dp)) {
-                val w = size.width
-                val h = size.height
-                val path = Path().apply {
-                    moveTo(w * .5f, h * .04f)
-                    lineTo(w * .92f, h * .18f)
-                    lineTo(w * .92f, h * .5f)
-                    cubicTo(w * .92f, h * .78f, w * .74f, h * .92f, w * .5f, h * .98f)
-                    cubicTo(w * .26f, h * .92f, w * .08f, h * .78f, w * .08f, h * .5f)
-                    lineTo(w * .08f, h * .18f)
-                    close()
-                }
-                drawPath(path, Medieval.ShieldFill)
-                drawPath(path, Medieval.GoldDeep, style = Stroke(1.2.dp.toPx()))
-            }
-            ShieldEmblem(pkg, label)
+            ForgedShield(width = 30f)
+            Box(Modifier.graphicsLayer { scaleX = 0.62f; scaleY = 0.62f }) { ShieldEmblem(pkg, label) }
         }
         MText(
-            label.uppercase(), 6.5f, Medieval.Label, Modifier.fillMaxWidth().padding(horizontal = 1.dp),
-            font = Medieval.Cinzel, bold = true, spacingEm = 0.05f, align = TextAlign.Center,
+            label, 9.5f, Book.Ink, Modifier.fillMaxWidth().padding(horizontal = 1.dp), align = TextAlign.Center,
         )
     }
 }

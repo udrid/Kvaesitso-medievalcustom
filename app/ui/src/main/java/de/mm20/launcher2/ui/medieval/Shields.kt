@@ -108,55 +108,6 @@ internal fun drawableToBitmap(drawable: Drawable, size: Int): Bitmap {
     return bitmap
 }
 
-@Composable
-private fun ShieldBody() {
-    Canvas(Modifier.size(62.dp, 72.dp)) {
-        val shield = Path().apply {
-            moveTo(31f, 2f); lineTo(58f, 12f); lineTo(58f, 38f)
-            cubicTo(58f, 55f, 44f, 66f, 31f, 70f)
-            cubicTo(18f, 66f, 4f, 55f, 4f, 38f)
-            lineTo(4f, 12f); close()
-        }
-        val top = Path().apply {
-            moveTo(4f, 12f); lineTo(31f, 2f); lineTo(58f, 12f); lineTo(58f, 22f); lineTo(4f, 22f); close()
-        }
-        val k = size.width / 62f
-        drawContext.canvas.save()
-        drawContext.canvas.scale(k, k)
-        drawPath(shield, Medieval.ShieldFill)
-        drawPath(top, Medieval.ShieldTop)
-        drawPath(shield, Medieval.GoldDeep, style = Stroke(2f))
-        drawContext.canvas.restore()
-    }
-}
-
-/** Oxblood count badge with a gold rim (".badge" in C5.html). */
-@Composable
-internal fun Badge(count: Int, swell: State<Float>, modifier: Modifier = Modifier) {
-    // T9: when the count goes up, the badge swells once (two beats, 1.8 s); [swell] is that one-shot
-    Box(
-        modifier
-            .graphicsLayer {
-                val p = swell.value
-                val s = 1f + 0.35f * bump(p, 0f, 0.55f) + 0.15f * bump(p, 0.55f, 1f)
-                scaleX = s
-                scaleY = s
-            }
-            .defaultMinSize(minWidth = 18.dp)
-            .height(18.dp)
-            .zIndex(2f)
-            .background(Medieval.Badge, CircleShape)
-            .border(1.5.dp, Medieval.Gold, CircleShape)
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        MText(
-            if (count > 99) "99+" else count.toString(), 10f, Medieval.RibbonText,
-            font = Medieval.Cinzel, bold = true,
-        )
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notification>, onPick: () -> Unit) {
@@ -190,30 +141,19 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
                 onLongClick = onPick,
             )
     ) {
-        if (!land) {
-            ForgedShield(Modifier.offset(0.dp, (-6).dp))
-            Box(Modifier.matchParentSize().offset(0.dp, (-2).dp).graphicsLayer { scaleX = 1.22f; scaleY = 1.22f }, contentAlignment = Alignment.Center) {
-                if (pkg == null) MText("+", 24f, Book.Sub) else ShieldEmblem(pkg, label)
-            }
-            if (count > 0) {
-                BossCount(
-                    count,
-                    Modifier.align(Alignment.TopEnd).offset(1.dp, (-2).dp).graphicsLayer {
-                        val s = 1f + 0.35f * bump(swell.value, 0f, 0.55f) + 0.15f * bump(swell.value, 0.55f, 1f)
-                        scaleX = s
-                        scaleY = s
-                    },
-                )
-            }
-            return@Box
+        ForgedShield(Modifier.offset(0.dp, (-6).dp), width = if (land) 62f else 66f)
+        Box(Modifier.matchParentSize().offset(0.dp, if (land) (-5).dp else (-2).dp).graphicsLayer { scaleX = 1.22f; scaleY = 1.22f }, contentAlignment = Alignment.Center) {
+            if (pkg == null) MText("+", 24f, Book.Sub) else ShieldEmblem(pkg, label)
         }
-        ShieldBody()
-        if (count > 0) Badge(count, swell, Modifier.align(Alignment.TopEnd).offset(3.dp, (-5).dp))
-        Box(Modifier.fillMaxWidth().padding(top = 22.dp), contentAlignment = Alignment.TopCenter) {
-            when {
-                pkg == null -> MText("+", 22f, Medieval.TextFaint)
-                else -> ShieldEmblem(pkg, label)
-            }
+        if (count > 0) {
+            BossCount(
+                count,
+                Modifier.align(Alignment.TopEnd).offset(1.dp, (-2).dp).graphicsLayer {
+                    val s = 1f + 0.35f * bump(swell.value, 0f, 0.55f) + 0.15f * bump(swell.value, 0.55f, 1f)
+                    scaleX = s
+                    scaleY = s
+                },
+            )
         }
     }
     if (!land) {
@@ -224,13 +164,12 @@ private fun Shield(slot: ShieldSlot, refresh: Int, notifications: List<Notificat
         return
     }
     MText(
-        label.uppercase(), 10f, Medieval.Label,
-        Modifier.at(slot.labelX, slot.labelY).width(84.dp),
-        font = Medieval.Cinzel, bold = true, spacingEm = 0.18f, align = TextAlign.Center,
+        label, 15f, Book.Ink, Modifier.at(slot.labelX, slot.labelY - 4f).width(84.dp),
+        align = TextAlign.Center, shadow = BookShadow,
     )
 }
 
-/** Four apps around the orb: forged shields in portrait, line-drawn ones in landscape. Tap opens the app, long-press (or tap on empty) picks one. */
+/** Four apps around the orb: forged shields. Tap opens the app, long-press (or tap on empty) picks one. */
 @Composable
 internal fun Shields(vm: MedievalHomeVM) {
     val context = LocalContext.current

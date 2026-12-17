@@ -1,16 +1,24 @@
 package de.mm20.launcher2.ui.medieval
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import android.graphics.Bitmap
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
@@ -35,7 +42,7 @@ import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
 /*
- * T21 "Always-on display pictures": the eight A1 pictures ship in the APK (assets/aod/) and can be saved to
+ * T21 "Always-on display pictures": eight pictures ([aodPicture]) can be saved to
  * Pictures/Deliverance. Samsung has no public way for an app to pick the Image clock picture, so the owner
  * chooses it once in Samsung's menu; this page makes that short. No permission, no background work.
  */
@@ -49,8 +56,6 @@ private const val PicturesPath = "Pictures/$Folder"
 
 /** The eight picture names: the seven weekdays by planet, and the plain ring picture that works any day. */
 private val AodNames = Planet.entries.map { it.label.lowercase() } + "plain"
-
-private fun assetPath(name: String) = "aod/aod-imageclock-$name-1200x900.png"
 
 private fun todayName() = planetOf(LocalDate.now().dayOfWeek).label.lowercase()
 
@@ -68,7 +73,8 @@ internal fun saveAodPictures(context: Context, names: List<String>): AodSaveResu
     var already = 0
     var failed = 0
     for (name in names) {
-        val file = "deliverance-aod-$name.png"
+        // the palette is in the name, so a new look does not hide behind an older file
+        val file = "deliverance-forged-$name-${Medieval.palette.id}.png"
         try {
             val exists = resolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
@@ -95,7 +101,11 @@ internal fun saveAodPictures(context: Context, names: List<String>): AodSaveResu
             }
             try {
                 val out = resolver.openOutputStream(uri) ?: error("no output stream for $uri")
-                out.use { o -> context.assets.open(assetPath(name)).use { it.copyTo(o) } }
+                out.use { o ->
+                    val picture = aodPicture(context, name)
+                    check(picture.compress(Bitmap.CompressFormat.PNG, 100, o)) { "could not write the picture" }
+                    picture.recycle()
+                }
                 values.clear()
                 values.put(MediaStore.Images.Media.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
@@ -152,22 +162,26 @@ fun AodSettingsScreen() {
     var status by remember { mutableStateOf<String?>(null) }
     var lockStatus by remember { mutableStateOf<String?>(null) }
     var canRestore by remember { mutableStateOf(hasLockBackup(context)) }
+    val scope = rememberCoroutineScope()
+    // drawing the pictures takes a moment, so it never runs on the screen's own thread
+    fun <T> run(work: (Context) -> T, done: (T) -> Unit) {
+        scope.launch { done(withContext(Dispatchers.IO) { work(context.applicationContext) }) }
+    }
     val today = remember { todayName() }
     AodSettingsContent(
         today = today,
         status = status,
-        onSaveToday = { status = saveAodPictures(context, listOf(today)).message(1) },
-        onSaveAll = { status = saveAodPictures(context, AodNames).message(AodNames.size) },
+        onSaveToday = { run({ saveAodPictures(it, listOf(today)).message(1) }) { status = it } },
+        onSavePlain = { run({ saveAodPictures(it, listOf("plain")).message(1) }) { status = it } },
+        onSaveAll = { run({ saveAodPictures(it, AodNames).message(AodNames.size) }) { status = it } },
         onOpenSettings = { openAodSettings(context) },
         lockStatus = lockStatus,
         canRestore = canRestore,
         onSetLock = {
-            lockStatus = setOrbAsLockWallpaper(context).message
-            canRestore = hasLockBackup(context)
+            run(::setOrbAsLockWallpaper) { lockStatus = it.message; canRestore = hasLockBackup(context) }
         },
         onRestoreLock = {
-            lockStatus = restoreLockWallpaper(context).message
-            canRestore = hasLockBackup(context)
+            run(::restoreLockWallpaper) { lockStatus = it.message; canRestore = hasLockBackup(context) }
         },
     )
 }
@@ -182,6 +196,7 @@ internal fun AodSettingsContent(
     lockStatus: String? = null,
     canRestore: Boolean = false,
     onSetLock: () -> Unit = {},
+    onSavePlain: () -> Unit = {},
     onRestoreLock: () -> Unit = {},
 ) {
     PreferenceScreen(title = "Lock screen and always-on display") {
@@ -216,12 +231,13 @@ internal fun AodSettingsContent(
                 }
                 AodCard {
                     Text(
-                        "Today is ${today.replaceFirstChar { it.uppercase() }}'s day. This is today's picture:",
+                        "The ring with the orb looks right on every day. Each weekday has one of its own too.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Medieval.Text,
                     )
-                    AodPreview(today)
-                    Button(onClick = onSaveToday, modifier = Modifier.fillMaxWidth()) { Text("Save today's picture to Gallery") }
+                    AodPreview("plain")
+                    Button(onClick = onSavePlain, modifier = Modifier.fillMaxWidth()) { Text("Save this picture to Gallery") }
+                    OutlinedButton(onClick = onSaveToday, modifier = Modifier.fillMaxWidth()) { Text("Save ${today.replaceFirstChar { it.uppercase() }}, today's own") }
                     OutlinedButton(onClick = onSaveAll, modifier = Modifier.fillMaxWidth()) { Text("Save all eight") }
                     Text(
                         status ?: "The pictures go into the folder Pictures/$Folder. No permission is needed.",
@@ -246,7 +262,7 @@ internal fun AodSettingsContent(
                     Text(
                         "This page was called Always-on display pictures before. Samsung does not let apps change the always-on picture, so you pick the picture yourself, once. " +
                             "It does not change by itself each day: to follow the weekday, pick the new day's picture by hand. " +
-                            "Or never change it: the plain ring picture looks right on every day. " +
+                            "Or never change it: the ring with the orb looks right on every day. " +
                             "This page runs nothing in the background and uses no battery.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Medieval.TextDim,
@@ -257,75 +273,45 @@ internal fun AodSettingsContent(
     }
 }
 
-/** Sharp panel with the double gold hairline, in the live palette. */
+/** A sewn piece of hide. */
 @Composable
 private fun AodCard(content: @Composable () -> Unit) {
     Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Medieval.PanelTop)
-            .border(1.dp, Medieval.GoldDark)
-            .padding(4.dp)
-            .border(1.dp, Medieval.GoldLine)
-            .padding(12.dp),
+        Modifier.fillMaxWidth().medievalPanelBackground().medievalFrame().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
 
-/** The picture in a small gold frame, 4:3 like the file. */
+/** A picture drawn off the screen's thread; null until it is ready. */
+@Composable
+private fun rememberDrawn(key: String, draw: (Context) -> Bitmap): ImageBitmap? {
+    val context = LocalContext.current
+    return produceState<ImageBitmap?>(null, key, Medieval.palette) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                draw(context.applicationContext).asImageBitmap()
+            } catch (e: Exception) {
+                Log.e(Tag, "Preview: cannot draw $key", e)
+                null
+            }
+        }
+    }.value
+}
+
+/** The always-on picture, 4:3 like the file. */
 @Composable
 private fun AodPreview(name: String) {
-    val context = LocalContext.current
-    val bitmap = remember(name) {
-        try {
-            context.assets.open(assetPath(name)).use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
-        } catch (e: Exception) {
-            Log.e(Tag, "AOD preview: cannot read ${assetPath(name)}", e)
-            null
-        }
-    }
-    Column(
-        Modifier
-            .fillMaxWidth(0.7f)
-            .background(Medieval.Ink)
-            .border(2.dp, Medieval.Gold)
-            .padding(3.dp)
-            .border(1.dp, Medieval.GoldDark)
-            .aspectRatio(4f / 3f),
-    ) {
-        if (bitmap != null) {
-            Image(bitmap, contentDescription = "Today's always-on display picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())
-        } else {
-            Text("Picture missing", color = Medieval.TextDim, modifier = Modifier.padding(8.dp))
-        }
+    val picture = rememberDrawn(name) { aodPicture(it, name) }
+    Box(Modifier.fillMaxWidth(0.7f).aspectRatio(4f / 3f).background(Color.Black)) {
+        if (picture != null) Image(picture, contentDescription = "Always-on display picture", modifier = Modifier.fillMaxSize())
     }
 }
 
-/** Small preview of the lock screen picture (9:20 like the phone), in a gold frame. */
+/** Small preview of the lock screen picture (9:20 like the phone). */
 @Composable
 private fun LockPreview() {
-    val context = LocalContext.current
-    val bitmap = remember {
-        try {
-            context.assets.open(LockAsset).use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
-        } catch (e: Exception) {
-            Log.e(Tag, "Lock preview: cannot read $LockAsset", e)
-            null
-        }
-    }
-    Column(
-        Modifier
-            .fillMaxWidth(0.35f)
-            .background(Medieval.Ink)
-            .border(2.dp, Medieval.Gold)
-            .padding(3.dp)
-            .border(1.dp, Medieval.GoldDark)
-            .aspectRatio(9f / 20f),
-    ) {
-        if (bitmap != null) {
-            Image(bitmap, contentDescription = "Lock screen picture", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())
-        } else {
-            Text("Picture missing", color = Medieval.TextDim, modifier = Modifier.padding(8.dp))
-        }
+    val picture = rememberDrawn("lock") { lockPicture(it, 540, 1200) }
+    Box(Modifier.fillMaxWidth(0.35f).aspectRatio(9f / 20f).background(Medieval.Ink)) {
+        if (picture != null) Image(picture, contentDescription = "Lock screen picture", modifier = Modifier.fillMaxSize())
     }
 }

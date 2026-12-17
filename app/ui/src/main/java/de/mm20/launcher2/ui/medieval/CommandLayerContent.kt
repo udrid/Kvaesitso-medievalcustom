@@ -1,5 +1,12 @@
 package de.mm20.launcher2.ui.medieval
 
+import de.mm20.launcher2.ui.R
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.FlowRowScope
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -94,46 +101,59 @@ import org.koin.core.component.inject
 
 private const val Tag = "medieval"
 
-/**
- * T14: what the typing layer shows before anything is typed (docs/design/T14-layer.html, variant C):
- * most used apps, then one panel with starred contacts and quick switches. Sections with nothing
- * to show are left out.
- */
+/** What the typing layer shows before anything is typed: the apps opened last, for going straight back to one. */
 @Composable
 internal fun CommandLayerContent(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
-
-    Column(
-        modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        if (LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
-            // S1 landscape: only about 200 high above the keyboard, so two panes side by side
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f)) { MostUsedApps(tick) }
-                Column(Modifier.weight(1f)) { PeopleAndSwitches(tick) { tick++ } }
+    val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val columns = if (land) 8 else 4
+    val apps = remember(tick) {
+        UsageCounter.recent(context, 14)
+            .filter { !it.isClaude() && context.packageManager.getLaunchIntentForPackage(it) != null }
+            .take(8)
+    }
+    if (apps.isEmpty()) return
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        MText("Opened lately", 22f, Book.Gold, Modifier.padding(start = 8.dp, bottom = 8.dp), shadow = BookShadow)
+        apps.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                row.forEach { pkg -> AppCell(pkg, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Box(Modifier.weight(1f)) }
             }
-        } else {
-            MostUsedApps(tick)
-            PeopleAndSwitches(tick) { tick++ }
         }
     }
 }
 
-// ---- Most used apps ------------------------------------------------------------------------
+/** Claude is opened with the orb, so the app lists that suggest things leave it out (owner, 2026-12-16). It is still found by its letter and by search. */
+internal fun String.isClaude() = this == ClaudePackage || this == DuetPackage
+
+// ---- How often, and when, apps are opened ------------------------------------------------------------------------
 
 /** Launch counts of the taps this fork handles itself (Home shields, dock, this layer). */
 internal object UsageCounter {
     private const val Prefs = "medieval_usage"
 
-    fun bump(context: Context, packageName: String) {
+    fun bump(context: Context, packageName: String, hour: Int = java.time.LocalTime.now().hour) {
         if (packageName == context.packageName) return
         val p = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE)
+        val now = partOfDay(hour).key(packageName)
         p.edit().putInt(packageName, p.getInt(packageName, 0) + 1)
+            .putInt(now, p.getInt(now, 0) + 1)
             .putLong("t:" + packageName, System.currentTimeMillis()).apply()
+    }
+
+    /**
+     * T26: apps in the order they are likely wanted at [hour]. What is opened in this part of the day counts five times
+     * what is opened in general. Kept on the phone, and only for launches made from this launcher.
+     */
+    fun likely(context: Context, hour: Int): List<String> {
+        val part = partOfDay(hour)
+        val all = context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).all
+        return all.mapNotNull { (k, v) -> if (v is Int && ':' !in k) k to v + 5 * (all[part.key(k)] as? Int ?: 0) else null }
+            .sortedByDescending { it.second }
+            .map { it.first }
     }
 
     /** T23: packages opened from the launcher, newest first (the time stamp is kept beside the count). */
@@ -146,10 +166,24 @@ internal object UsageCounter {
 
     fun top(context: Context, n: Int): List<String> =
         context.getSharedPreferences(Prefs, Context.MODE_PRIVATE).all
-            .mapNotNull { (k, v) -> (v as? Int)?.let { k to it } }
+            .mapNotNull { (k, v) -> (v as? Int)?.takeIf { ':' !in k }?.let { k to it } }
             .sortedByDescending { it.second }
             .map { it.first }
             .take(n)
+}
+
+/** The four parts of a day the launcher learns separately. [title] heads the apps on the swipe-up page. */
+internal enum class PartOfDay(val title: String) {
+    Morning("This morning"), Afternoon("This afternoon"), Evening("This evening"), Night("Tonight");
+
+    fun key(packageName: String) = "p$ordinal:$packageName"
+}
+
+internal fun partOfDay(hour: Int): PartOfDay = when (hour) {
+    in 5..11 -> PartOfDay.Morning
+    in 12..16 -> PartOfDay.Afternoon
+    in 17..20 -> PartOfDay.Evening
+    else -> PartOfDay.Night
 }
 
 /** Apps the launcher itself ranks as frequently used (launches through search results). */
@@ -180,70 +214,33 @@ private fun appLabel(context: Context, packageName: String): String? = try {
     null
 }
 
+/** One app on a forged shield with its name. [count] is the number of notifications waiting in it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun MostUsedApps(tick: Int) {
-    val context = LocalContext.current
-    val vm: CommandLayerVM = viewModel()
-    val ranked by vm.rankedPackages.collectAsState()
-    val apps = remember(tick, ranked) {
-        (UsageCounter.top(context, 12) + ranked)
-            .distinct()
-            .filter { it != context.packageName && context.packageManager.getLaunchIntentForPackage(it) != null }
-            .take(8)
-    }
-    if (apps.isEmpty()) return
-    Column {
-        LayerRibbon("Most used")
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Medieval.GoldDark, Color.Transparent))))
-        Box(Modifier.height(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            apps.chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { pkg -> AppCell(pkg, Modifier.weight(1f)) }
-                    repeat(4 - row.size) { Box(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun AppCell(pkg: String, modifier: Modifier, name: String? = null, onLongClick: (() -> Unit)? = null) {
+internal fun AppCell(pkg: String, modifier: Modifier, name: String? = null, count: Int = 0, onLongClick: (() -> Unit)? = null) {
     val context = LocalContext.current
     val label = remember(pkg, name) { name ?: appLabel(context, pkg) ?: "?" }
+    val tap = rememberTapReaction()
     Column(
-        modifier.combinedClickable(
+        modifier.tapReaction(tap).combinedClickable(
+            interactionSource = tap.source,
+            indication = null,
             onLongClick = onLongClick,
             onClick = {
-                val intent = context.packageManager.getLaunchIntentForPackage(pkg)
-                if (intent != null) launchSafely(context, intent, label)
+                tap.open {
+                    val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+                    if (intent != null) launchSafely(context, intent, label) else Log.e(Tag, "No launch intent for $pkg")
+                }
             },
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(44.dp)) {
-                val w = size.width
-                val h = size.height
-                val path = Path().apply {
-                    moveTo(w * .5f, h * .04f)
-                    lineTo(w * .92f, h * .18f)
-                    lineTo(w * .92f, h * .5f)
-                    cubicTo(w * .92f, h * .78f, w * .74f, h * .92f, w * .5f, h * .98f)
-                    cubicTo(w * .26f, h * .92f, w * .08f, h * .78f, w * .08f, h * .5f)
-                    lineTo(w * .08f, h * .18f)
-                    close()
-                }
-                drawPath(path, Medieval.ShieldFill)
-                drawPath(path, Medieval.GoldDeep, style = Stroke(1.2.dp.toPx()))
-            }
+        Box(Modifier.size(62.dp, 67.dp), contentAlignment = Alignment.Center) {
+            ForgedShield(width = 58f)
             ShieldEmblem(pkg, label)
+            if (count > 0) BossCount(count, Modifier.align(Alignment.TopEnd))
         }
-        MText(
-            label.uppercase(), 8.5f, Medieval.Label, Modifier.padding(horizontal = 2.dp),
-            font = Medieval.Cinzel, bold = true, spacingEm = 0.12f, align = TextAlign.Center,
-        )
+        MText(label, 14.5f, Book.Ink, Modifier.padding(horizontal = 3.dp), align = TextAlign.Center, shadow = BookShadow)
     }
 }
 
@@ -306,55 +303,33 @@ private fun loadStarred(context: Context): List<Person> {
     return out
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The owner's starred contacts, with a count when they have written or called. */
 @Composable
-private fun PeopleAndSwitches(tick: Int, onChanged: () -> Unit) {
+internal fun People(tick: Int) {
     val context = LocalContext.current
     val vm: CommandLayerVM = viewModel()
     val hasContacts by vm.hasContacts.collectAsState(initial = null)
-    val people by produceState(emptyList<Person>(), tick, hasContacts) {
+    val people by produceState<List<Person>?>(null, tick, hasContacts) {
         value = withContext(Dispatchers.IO) { StarredForTests?.invoke() ?: loadStarred(context) }
     }
     val all by vm.notifications.collectAsState()
-    val alerts = remember(all, people) {
-        contactAlerts(people.map { ContactIdentity(it.name, it.lookupKey, it.phoneDigits) }, all.asDispatches())
+    val shown = people ?: return
+    val alerts = remember(all, shown) {
+        contactAlerts(shown.map { ContactIdentity(it.name, it.lookupKey, it.phoneDigits) }, all.asDispatches())
     }
-    Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Medieval.PanelTop, Medieval.PanelBottom)))
-                .border(1.dp, Medieval.GoldDark)
-                .padding(start = 12.dp, end = 12.dp, top = 22.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (hasContacts == false || (hasContacts == true && people.isEmpty())) {
-                MText(
-                    if (hasContacts == false) "Tap to allow contacts" else "Star contacts in your Contacts app to see them here",
-                    13f, Medieval.TextDim,
-                    if (hasContacts == false) Modifier.clickable {
-                        (context as? AppCompatActivity)?.let { vm.permissionsManager.requestPermission(it, PermissionGroup.Contacts) }
-                    } else Modifier,
-                    italic = true, maxLines = 2,
-                )
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Medieval.GoldLine))
-            }
-            if (people.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    people.forEach { PersonCell(it, alerts[it.lookupKey].orEmpty()) }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Medieval.GoldLine))
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Switches(tick, onChanged)
-            }
+    when {
+        shown.isNotEmpty() -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            shown.forEach { PersonCell(it, alerts[it.lookupKey].orEmpty()) }
         }
-        Box(Modifier.align(Alignment.TopStart).offset(12.dp, (-8).dp)) {
-            LayerRibbon(if (people.isNotEmpty() || hasContacts != null) "People and switches" else "Switches")
-        }
+        hasContacts == null -> {}
+        else -> MText(
+            if (hasContacts == false) "Tap to show your people here" else "Star someone in Contacts to keep them here",
+            17f, Book.Sub,
+            Modifier.padding(horizontal = 10.dp).then(if (hasContacts == false) Modifier.clickable {
+                (context as? AppCompatActivity)?.let { vm.permissionsManager.requestPermission(it, PermissionGroup.Contacts) }
+            } else Modifier),
+            italic = true, maxLines = 2, shadow = BookShadow,
+        )
     }
 }
 
@@ -381,7 +356,7 @@ private fun PersonCell(p: Person, alerts: List<Notification>) {
     }
     Column(
         Modifier
-            .width(56.dp)
+            .width(70.dp)
             .clickable {
                 // unread messages: the newest one opens, as in Dispatches; else the contact card
                 val newest = alerts.maxByOrNull { it.postTime }
@@ -392,7 +367,7 @@ private fun PersonCell(p: Person, alerts: List<Notification>) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(Modifier.size(40.dp).drawBehind {
+        Box(Modifier.size(48.dp).drawBehind {
             val k = bump(halo.value, 0f, 1f)
             if (k <= 0f) return@drawBehind
             val step = 1.5.dp.toPx()
@@ -405,27 +380,30 @@ private fun PersonCell(p: Person, alerts: List<Notification>) {
         }) {
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Medieval.palette.avatarA, Medieval.palette.avatarB)))
-                    .border(1.5.dp, Medieval.GoldDeep, CircleShape),
+                    .border(2.dp, Medieval.GoldDeep, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 val bmp = photo
                 if (bmp != null) {
-                    Image(bmp, null, Modifier.size(40.dp), contentScale = ContentScale.Crop)
+                    Image(bmp, null, Modifier.size(48.dp), contentScale = ContentScale.Crop)
                 } else {
                     MText(
-                        p.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?", 15f, Medieval.Gold,
+                        p.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?", 18f, Medieval.Gold,
                         font = Medieval.Cinzel, bold = true,
                     )
                 }
             }
-            if (count > 0) Badge(count, swell, Modifier.align(Alignment.TopEnd).offset(8.dp, (-4).dp))
+            if (count > 0) BossCount(count, Modifier.align(Alignment.TopEnd).offset(6.dp, (-4).dp).graphicsLayer {
+                val s = 1f + 0.35f * bump(swell.value, 0f, 1f)
+                scaleX = s
+                scaleY = s
+            })
         }
         MText(
-            p.name.substringBefore(' '), 11f, Medieval.TextDim,
-            font = Medieval.FellEnglish, italic = true, align = TextAlign.Center,
+            p.name.substringBefore(' '), 14.5f, Book.Ink, align = TextAlign.Center, shadow = BookShadow,
         )
     }
 }
@@ -454,32 +432,26 @@ private val SoundPaths = listOf("M4 9h4l5-4v14l-5-4H4z", "M16.5 9a4 4 0 0 1 0 6"
 private val VibratePaths = listOf("M4 9h4l5-4v14l-5-4H4z", "M16 8l1.5 2-1.5 2 1.5 2-1.5 2", "M20 9l1 1.5-1 1.5 1 1.5-1 1.5")
 private val MutePaths = listOf("M4 9h4l5-4v14l-5-4H4z", "M17 9l5 6M22 9l-5 6")
 
+/** Two rows of five iron studs: things the phone does at once, then its switches. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Switches(tick: Int, onChanged: () -> Unit) {
+internal fun Studs(tick: Int, onTimer: () -> Unit, onChanged: () -> Unit) {
+    FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = 5, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Switches(tick, onTimer, onChanged)
+    }
+}
+
+private val TimerPaths = listOf("M7 3h10M7 21h10", "M8 3c0 5 3 6 4 9c1-3 4-4 4-9", "M8 21c0-5 3-6 4-9c1 3 4 4 4 9", "M9.6 19h4.8")
+private val AlarmPaths = listOf("M6 17c1.4-1.4 1.6-3 1.6-6a4.4 4.4 0 0 1 8.8 0c0 3 .2 4.6 1.6 6z", "M10.4 19.4a1.8 1.8 0 0 0 3.2 0M12 4.4v2")
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FlowRowScope.Switches(tick: Int, onTimer: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val main = remember { Handler(Looper.getMainLooper()) }
 
     fun hint(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     fun open(intent: Intent, what: String) = launchSafely(context, intent, what)
-
-    // Wi-Fi: opens the system sheet
-    val wifiOn = remember(tick) {
-        try {
-            (context.getSystemService(Context.WIFI_SERVICE) as WifiManager).isWifiEnabled
-        } catch (e: Exception) { Log.e(Tag, "Layer: Wi-Fi state", e); false }
-    }
-    SwitchChip("Wi-Fi", WifiPaths, wifiOn) {
-        open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), "Wi-Fi")
-    }
-
-    val btOn = remember(tick) {
-        try {
-            Settings.Global.getInt(context.contentResolver, "bluetooth_on", 0) == 1
-        } catch (e: Exception) { Log.e(Tag, "Layer: Bluetooth state", e); false }
-    }
-    SwitchChip("Bluetooth", BluetoothPaths, btOn) {
-        open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Bluetooth")
-    }
 
     // Flashlight: real toggle (no permission). State comes from a torch callback.
     val cameraManager = remember { context.getSystemService(Context.CAMERA_SERVICE) as CameraManager }
@@ -515,50 +487,9 @@ private fun Switches(tick: Int, onChanged: () -> Unit) {
         }
     }
 
-    // Auto-rotate: real toggle once "Modify system settings" is allowed for this app
-    val rotateOn = remember(tick) {
-        try {
-            Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
-        } catch (e: Exception) { Log.e(Tag, "Layer: rotation state", e); false }
-    }
-    SwitchChip("Auto-rotate", RotatePaths, rotateOn, toggles = true) {
-        if (!Settings.System.canWrite(context)) {
-            hint("Allow \"Modify system settings\" for Deliverance, then come back")
-            open(
-                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")),
-                "the settings page",
-            )
-        } else {
-            try {
-                Settings.System.putInt(
-                    context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (rotateOn) 0 else 1,
-                )
-                onChanged()
-            } catch (e: Exception) {
-                Log.e(Tag, "Layer: could not switch auto-rotate", e)
-                hint("Auto-rotate would not switch")
-            }
-        }
-    }
-
-    val saverOn = remember(tick) {
-        try {
-            (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
-        } catch (e: Exception) { Log.e(Tag, "Layer: power saving state", e); false }
-    }
-    SwitchChip("Power saving", SaverPaths, saverOn) {
-        open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), "Power saving")
-    }
-
-    val locationOn = remember(tick) {
-        try {
-            (context.getSystemService(Context.LOCATION_SERVICE) as LocationManager).isLocationEnabled
-        } catch (e: Exception) { Log.e(Tag, "Layer: location state", e); false }
-    }
-    SwitchChip("Location", LocationPaths, locationOn) {
-        open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), "Location")
-    }
-
+    SwitchChip("Camera", MedievalIcons.Camera, false) { open(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "the camera") }
+    SwitchChip("Timer", TimerPaths, false, onClick = onTimer)
+    SwitchChip("Alarm", AlarmPaths, false) { open(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), "alarms") }
     // Sound: Sound <-> Vibrate (and Mute only if Do Not Disturb access is already granted)
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val nm = remember { context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
@@ -589,80 +520,102 @@ private fun Switches(tick: Int, onChanged: () -> Unit) {
             hint("The phone would not change its sound mode")
         }
     }
+
+    // Wi-Fi: opens the system sheet
+    val wifiOn = remember(tick) {
+        try {
+            (context.getSystemService(Context.WIFI_SERVICE) as WifiManager).isWifiEnabled
+        } catch (e: Exception) { Log.e(Tag, "Layer: Wi-Fi state", e); false }
+    }
+    SwitchChip("Wi-Fi", WifiPaths, wifiOn) {
+        open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), "Wi-Fi")
+    }
+
+    val btOn = remember(tick) {
+        try {
+            Settings.Global.getInt(context.contentResolver, "bluetooth_on", 0) == 1
+        } catch (e: Exception) { Log.e(Tag, "Layer: Bluetooth state", e); false }
+    }
+    SwitchChip("Bluetooth", BluetoothPaths, btOn) {
+        open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Bluetooth")
+    }
+
+    // Auto-rotate: real toggle once "Modify system settings" is allowed for this app
+    val rotateOn = remember(tick) {
+        try {
+            Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+        } catch (e: Exception) { Log.e(Tag, "Layer: rotation state", e); false }
+    }
+    SwitchChip("Rotate", RotatePaths, rotateOn, toggles = true) {
+        if (!Settings.System.canWrite(context)) {
+            hint("Allow \"Modify system settings\" for Deliverance, then come back")
+            open(
+                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")),
+                "the settings page",
+            )
+        } else {
+            try {
+                Settings.System.putInt(
+                    context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (rotateOn) 0 else 1,
+                )
+                onChanged()
+            } catch (e: Exception) {
+                Log.e(Tag, "Layer: could not switch auto-rotate", e)
+                hint("Auto-rotate would not switch")
+            }
+        }
+    }
+
+    val saverOn = remember(tick) {
+        try {
+            (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+        } catch (e: Exception) { Log.e(Tag, "Layer: power saving state", e); false }
+    }
+    SwitchChip("Saver", SaverPaths, saverOn) {
+        open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), "Power saving")
+    }
+
+    val locationOn = remember(tick) {
+        try {
+            (context.getSystemService(Context.LOCATION_SERVICE) as LocationManager).isLocationEnabled
+        } catch (e: Exception) { Log.e(Tag, "Layer: location state", e); false }
+    }
+    SwitchChip("Location", LocationPaths, locationOn) {
+        open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), "Location")
+    }
 }
 
-/** One quick-setting chip. [on] brightens it; [toggles] adds the little state dot of a real switch. */
+/** Dark iron, for coins and studs that are not lit. */
+internal val ironCoin get() = lerp(Medieval.Ink, Medieval.GoldDeep, 0.42f)
+
+/** One iron stud. [on] heats it to gold; [toggles] means a tap switches it here (the others open their page). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SwitchChip(
+private fun FlowRowScope.SwitchChip(
     label: String,
     icon: List<String>,
     on: Boolean,
     toggles: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val shape = LocalCornerStyle.current.chipShape()
-    Row(
+    val coin = rememberPicture(R.drawable.rustic_coin)
+    val tap = rememberTapReaction()
+    Column(
         Modifier
-            .height(32.dp)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Medieval.PanelTop, Medieval.PanelBottom)))
-            .border(1.dp, if (on) Medieval.GoldDeep else Medieval.GoldDark, shape)
-            .clickable(onClick = onClick)
-            .padding(start = 9.dp, end = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .weight(1f)
+            .tapReaction(tap)
+            .clickable(interactionSource = tap.source, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { if (toggles) stateDescription = if (on) "On" else "Off" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        SvgIcon(icon, 16f, if (on) Medieval.Gold else Medieval.GoldDeep)
-        Box(Modifier.width(7.dp))
-        MText(
-            label.uppercase(), 8.5f, if (on) Medieval.TextSoft else Medieval.TextDim,
-            font = Medieval.Cinzel, bold = true, spacingEm = 0.14f,
-        )
-        if (toggles) {
-            Box(Modifier.width(7.dp))
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .then(
-                        if (on) Modifier.background(Medieval.Gold)
-                        else Modifier.border(1.dp, Medieval.GoldDeep, CircleShape)
-                    ),
-            )
+        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(46.dp)) {
+                if (on) drawCircle(Brush.radialGradient(listOf(Medieval.Ember.copy(alpha = 0.5f), Color.Transparent)), radius = size.width * 0.62f)
+                material(coin, if (on) Book.coin else ironCoin)
+            }
+            SvgIcon(icon, 22f, if (on) Medieval.Ink else Book.Gold, strokeWidth = if (on) 2.5f else 1.9f)
         }
-    }
-}
-
-// ---- Ribbon heading -------------------------------------------------------------------------
-
-private class LayerRibbonShape : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val notch = 7f * density.density
-        return Outline.Generic(Path().apply {
-            moveTo(0f, 0f)
-            lineTo(size.width, 0f)
-            lineTo(size.width - notch, size.height / 2f)
-            lineTo(size.width, size.height)
-            lineTo(0f, size.height)
-            close()
-        })
-    }
-}
-
-/** Red ribbon heading like the Home panels. */
-@Composable
-private fun LayerRibbon(text: String) {
-    Box(
-        Modifier
-            .height(17.dp)
-            .clip(LayerRibbonShape())
-            .background(Brush.verticalGradient(listOf(Medieval.Oxblood, Medieval.OxbloodDark)))
-            .drawBehind { drawLine(Medieval.Gold, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
-            .padding(start = 11.dp, end = 17.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        MText(
-            text.uppercase(), 8.5f, Medieval.RibbonText,
-            font = Medieval.Cinzel, bold = true, spacingEm = 0.24f,
-        )
+        MText(label, 13.5f, if (on) Book.Ink else Book.Sub, align = TextAlign.Center, shadow = BookShadow)
     }
 }

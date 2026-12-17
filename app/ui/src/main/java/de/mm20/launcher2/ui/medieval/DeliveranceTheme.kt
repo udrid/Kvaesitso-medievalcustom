@@ -1,5 +1,9 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,6 +59,9 @@ internal object Deliverance {
 
     private var schemeCache: Pair<Palette, ColorScheme>? = null
 
+    /** Flat surfaces (menus, top bars) are the dark of the hide, so they sit with the leather pages. */
+    private fun hide(amount: Float) = lerp(Medieval.Ink, Book.Leather, amount)
+
     private fun schemeOf(): ColorScheme = darkColorScheme(
         primary = Medieval.Gold,
         onPrimary = Medieval.Ink,
@@ -71,12 +78,12 @@ internal object Deliverance {
         onTertiaryContainer = Medieval.Text,
         background = Medieval.Ink,
         onBackground = Medieval.Text,
-        surface = Medieval.PanelBottom,
+        surface = hide(0.12f),
         onSurface = Medieval.Text,
-        surfaceVariant = Medieval.PanelTop,
+        surfaceVariant = hide(0.2f),
         onSurfaceVariant = Medieval.TextDim,
         surfaceTint = Medieval.Gold,
-        inverseSurface = Medieval.PanelTop,
+        inverseSurface = hide(0.3f),
         inverseOnSurface = Medieval.Text,
         error = Medieval.RubricSoft,
         onError = Medieval.Ink,
@@ -85,14 +92,13 @@ internal object Deliverance {
         outline = Medieval.GoldDark,
         outlineVariant = Medieval.GoldLine,
         scrim = Color.Black,
-        surfaceBright = Medieval.PanelTop,
+        surfaceBright = hide(0.2f),
         surfaceDim = Medieval.Ink,
         surfaceContainerLowest = Medieval.Ink,
-        // the original Gold and Oxblood values (0F0D0A, 14120E, 1A1710, 221E15) mixed from the palette's ground
-        surfaceContainerLow = lerp(Medieval.Ink, Medieval.PanelBottom, 0.6f),
-        surfaceContainer = lerp(Medieval.PanelBottom, Medieval.PanelTop, 0.2f),
-        surfaceContainerHigh = lerp(Medieval.PanelBottom, Medieval.PanelTop, 0.75f),
-        surfaceContainerHighest = lerp(Medieval.PanelTop, Medieval.GoldLine, 0.12f),
+        surfaceContainerLow = hide(0.09f),
+        surfaceContainer = hide(0.14f),
+        surfaceContainerHigh = hide(0.2f),
+        surfaceContainerHighest = hide(0.26f),
     )
 
     /** Owner pick 2026-10-27: sharp corners everywhere (no cut corners, no rounding). */
@@ -103,9 +109,10 @@ internal object Deliverance {
         )
     }
 
-    private fun TextStyle.blackletter() = copy(
-        fontFamily = Medieval.Blackletter,
-        fontWeight = FontWeight.Bold,
+    /** Titles: old book type (T26: the blackletter was hard to read). */
+    private fun TextStyle.title() = copy(
+        fontFamily = Medieval.FellEnglish,
+        fontWeight = FontWeight.Normal,
         letterSpacing = 0.sp,
     )
 
@@ -127,50 +134,55 @@ internal object Deliverance {
 
     val typography: Typography = Typography().let { t ->
         t.copy(
-            displayLarge = t.displayLarge.blackletter(),
-            displayMedium = t.displayMedium.blackletter(),
-            displaySmall = t.displaySmall.blackletter(),
-            headlineLarge = t.headlineLarge.blackletter(),
-            headlineMedium = t.headlineMedium.blackletter(),
-            headlineSmall = t.headlineSmall.blackletter(),
-            titleLarge = t.titleLarge.blackletter(),
+            displayLarge = t.displayLarge.title(),
+            displayMedium = t.displayMedium.title(),
+            displaySmall = t.displaySmall.title(),
+            headlineLarge = t.headlineLarge.title(),
+            headlineMedium = t.headlineMedium.title(),
+            headlineSmall = t.headlineSmall.title(),
+            titleLarge = t.titleLarge.title(),
             titleMedium = t.titleMedium.body(16),
-            titleSmall = t.titleSmall.caps(11, 1.6f),
+            titleSmall = t.titleSmall.caps(12, 1.6f),
             bodyLarge = t.bodyLarge.body(16),
             bodyMedium = t.bodyMedium.body(15),
             bodySmall = t.bodySmall.body(13),
-            labelLarge = t.labelLarge.caps(11, 1.4f),
-            labelMedium = t.labelMedium.caps(10, 1.4f),
-            labelSmall = t.labelSmall.caps(9, 1.2f),
-            displayLargeEmphasized = t.displayLargeEmphasized.blackletter(),
-            displayMediumEmphasized = t.displayMediumEmphasized.blackletter(),
-            displaySmallEmphasized = t.displaySmallEmphasized.blackletter(),
-            headlineLargeEmphasized = t.headlineLargeEmphasized.blackletter(),
-            headlineMediumEmphasized = t.headlineMediumEmphasized.blackletter(),
-            headlineSmallEmphasized = t.headlineSmallEmphasized.blackletter(),
-            titleLargeEmphasized = t.titleLargeEmphasized.blackletter(),
+            labelLarge = t.labelLarge.caps(12, 1.4f),
+            labelMedium = t.labelMedium.caps(11, 1.4f),
+            labelSmall = t.labelSmall.caps(10, 1.2f),
+            displayLargeEmphasized = t.displayLargeEmphasized.title(),
+            displayMediumEmphasized = t.displayMediumEmphasized.title(),
+            displaySmallEmphasized = t.displaySmallEmphasized.title(),
+            headlineLargeEmphasized = t.headlineLargeEmphasized.title(),
+            headlineMediumEmphasized = t.headlineMediumEmphasized.title(),
+            headlineSmallEmphasized = t.headlineSmallEmphasized.title(),
+            titleLargeEmphasized = t.titleLargeEmphasized.title(),
             titleMediumEmphasized = t.titleMediumEmphasized.body(16),
-            titleSmallEmphasized = t.titleSmallEmphasized.caps(11, 1.6f),
+            titleSmallEmphasized = t.titleSmallEmphasized.caps(12, 1.6f),
             bodyLargeEmphasized = t.bodyLargeEmphasized.body(16),
             bodyMediumEmphasized = t.bodyMediumEmphasized.body(15),
             bodySmallEmphasized = t.bodySmallEmphasized.body(13),
-            labelLargeEmphasized = t.labelLargeEmphasized.caps(11, 1.4f),
-            labelMediumEmphasized = t.labelMediumEmphasized.caps(10, 1.4f),
-            labelSmallEmphasized = t.labelSmallEmphasized.caps(9, 1.2f),
+            labelLargeEmphasized = t.labelLargeEmphasized.caps(12, 1.4f),
+            labelMediumEmphasized = t.labelMediumEmphasized.caps(11, 1.4f),
+            labelSmallEmphasized = t.labelSmallEmphasized.caps(10, 1.2f),
         )
     }
 }
 
-/** Vertical charcoal gradient of every panel (C5). */
-internal fun Modifier.medievalPanelBackground(alpha: Float = 1f): Modifier = background(
-    Brush.verticalGradient(
-        listOf(Medieval.PanelTop.copy(alpha = alpha), Medieval.PanelBottom.copy(alpha = alpha))
-    )
-)
+/** Every panel is a piece of dark hide (T26), lit a little from above and worn darker at its edges. */
+@Composable
+internal fun Modifier.medievalPanelBackground(alpha: Float = 1f): Modifier {
+    val hide = rememberLeather()
+    return drawBehind {
+        if (alpha <= 0f) return@drawBehind
+        hide.cut(390.dp.toPx(), (size.height * 0.37f) % 211f)
+        drawRect(hide.brush, alpha = alpha, colorFilter = ColorFilter.tint(Book.pageHide, BlendMode.Modulate))
+        drawRect(Brush.verticalGradient(listOf(Medieval.Ember.copy(alpha = 0.05f * alpha), Color.Black.copy(alpha = 0.16f * alpha))))
+    }
+}
 
 /**
- * The double gold hairline (outer GoldDark, inner GoldLine 3 dp inside). `top` / `bottom` switch
- * the horizontal lines off so a stack of list items reads as ONE framed panel; the side lines then
+ * The edge of a panel (T26): the cut of the hide, and a line of waxed thread 4 dp inside it. `top` / `bottom` switch
+ * the horizontal lines off so a stack of list items reads as ONE sewn panel; the side lines then
  * run through the padding between items. [topInset] / [bottomInset] are padding the item
  * adds above / below its drawn body, so the lines meet the visible card.
  * Draw this AFTER the content, and draw a Ribbon after it, so lines never run over the ribbon.
@@ -186,20 +198,23 @@ internal fun Modifier.medievalFrame(
 }
 
 private fun DrawScope.drawFrameLines(top: Boolean, bottom: Boolean, topInset: Float, bottomInset: Float) {
-    val w = 1.dp.toPx()
-    val gap = 3.dp.toPx()
-    fun lines(inset: Float, color: Color) {
-        val x0 = inset + w / 2
-        val x1 = size.width - inset - w / 2
-        val y0 = if (top) topInset + inset + w / 2 else 0f
-        val y1 = if (bottom) size.height - bottomInset - inset - w / 2 else size.height
-        drawLine(color, Offset(x0, y0), Offset(x0, y1), w)
-        drawLine(color, Offset(x1, y0), Offset(x1, y1), w)
-        if (top) drawLine(color, Offset(x0 - w / 2, y0), Offset(x1 + w / 2, y0), w)
-        if (bottom) drawLine(color, Offset(x0 - w / 2, y1), Offset(x1 + w / 2, y1), w)
+    val px = 1.dp.toPx()
+    fun lines(inset: Float, color: Color, width: Float, down: Float = 0f, dash: PathEffect? = null) {
+        val x0 = inset + width / 2
+        val x1 = size.width - inset - width / 2
+        val y0 = (if (top) topInset + inset + width / 2 else 0f) + down
+        val y1 = (if (bottom) size.height - bottomInset - inset - width / 2 else size.height) + down
+        val cap = if (dash == null) StrokeCap.Butt else StrokeCap.Round
+        drawLine(color, Offset(x0, y0), Offset(x0, y1), width, cap, dash)
+        drawLine(color, Offset(x1, y0), Offset(x1, y1), width, cap, dash)
+        if (top) drawLine(color, Offset(x0, y0), Offset(x1, y0), width, cap, dash)
+        if (bottom) drawLine(color, Offset(x0, y1), Offset(x1, y1), width, cap, dash)
     }
-    lines(0f, Medieval.GoldDark)
-    lines(gap, Medieval.GoldLine)
+    // the cut edge, then each stitch with its shadow under it
+    lines(0f, Color.Black.copy(alpha = 0.55f), 1.5f * px)
+    val stitch = PathEffect.dashPathEffect(floatArrayOf(5f * px, 5f * px), 0f)
+    lines(4f * px, Color.Black.copy(alpha = 0.6f), 2.4f * px, px, stitch)
+    lines(4f * px, Book.thread.copy(alpha = 0.6f), 1.4f * px, 0f, stitch)
 }
 
 /** Swallow-tailed ribbon end. */
@@ -221,20 +236,26 @@ private val DeliveranceRibbonShape = object : Shape {
     }
 }
 
-/**
- * Red heading ribbon with a gold top line and a swallow tail. It is opaque and must be placed
- * on top of (after) the panel frame so no gold line crosses it.
- */
+/** Heading of a panel: a strip of red hide sewn over its top edge, placed on top of (after) the panel frame. */
 @Composable
 internal fun Ribbon(text: String, modifier: Modifier = Modifier) {
+    val hide = rememberLeather()
     Box(
         modifier = modifier
-            .height(17.dp)
-            .widthIn(max = 280.dp)
+            .height(21.dp)
+            .widthIn(max = 300.dp)
             .clip(DeliveranceRibbonShape)
-            .background(Brush.verticalGradient(listOf(Medieval.Oxblood, Medieval.OxbloodDark)))
-            .drawBehind { drawLine(Medieval.Gold, Offset(0f, 0.5f), Offset(size.width, 0.5f), 1.dp.toPx()) }
-            .padding(start = 11.dp, end = 17.dp),
+            .drawBehind {
+                hide.cut(300.dp.toPx(), 60f)
+                drawRect(hide.brush, colorFilter = ColorFilter.tint(lerp(Medieval.Rubric, Medieval.Oxblood, 0.25f), BlendMode.Modulate))
+                drawRect(Medieval.Oxblood.copy(alpha = 0.35f))
+                val px = 1.dp.toPx()
+                val stitch = PathEffect.dashPathEffect(floatArrayOf(3f * px, 3f * px), 0f)
+                for (y in listOf(2.5f * px, size.height - 2.5f * px)) {
+                    drawLine(Book.thread.copy(alpha = 0.55f), Offset(4f * px, y), Offset(size.width - 8f * px, y), px, StrokeCap.Round, stitch)
+                }
+            }
+            .padding(start = 12.dp, end = 19.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -242,8 +263,8 @@ internal fun Ribbon(text: String, modifier: Modifier = Modifier) {
             style = TextStyle(
                 fontFamily = Medieval.Cinzel,
                 fontWeight = FontWeight.Bold,
-                fontSize = 8.5.sp,
-                letterSpacing = 2.sp,
+                fontSize = 10.sp,
+                letterSpacing = 1.4.sp,
                 color = Medieval.RibbonText,
             ),
             maxLines = 1,

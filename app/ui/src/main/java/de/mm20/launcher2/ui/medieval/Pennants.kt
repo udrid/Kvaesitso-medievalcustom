@@ -1,5 +1,8 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.BlendMode
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -92,6 +95,7 @@ internal fun rememberVitals(): State<Vitals> {
 private fun Pennant(x: Float, label: String, value: String, fraction: Float, fill: Color, tall: Boolean = false) {
     // S6: landscape flags are 1.3 times as tall (same width), with a bigger number
     val h = if (tall) 80f else 62f
+    val hide = rememberLeather()
     Box(Modifier.at(x, 64f).size(58.dp, h.dp)) {
         Canvas(Modifier.size(58.dp, h.dp)) {
             val k = size.width / 58f
@@ -113,7 +117,15 @@ private fun Pennant(x: Float, label: String, value: String, fraction: Float, fil
                     startY = 1f * ky, endY = 52f * ky,
                 ),
             )
-            drawPath(path, Medieval.GoldDeep, style = Stroke(1.5f * k))
+            // cut from hide and sewn along the edge (T26)
+            hide.cut(300.dp.toPx(), 31f + x)
+            drawPath(path, hide.brush, alpha = 0.55f, blendMode = BlendMode.Overlay)
+            drawPath(path, Color.Black.copy(alpha = 0.55f), style = Stroke(2.5f * k))
+            val sewn = Path().apply {
+                moveTo(6f * k, 4f * ky); lineTo(52f * k, 4f * ky); lineTo(52f * k, 46f * ky)
+                lineTo(29f * k, 38f * ky); lineTo(6f * k, 46f * ky); close()
+            }
+            drawPath(sewn, Book.thread.copy(alpha = 0.6f), style = Stroke(1.2f * k, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f * k, 3.6f * k))))
         }
         MText(
             label, if (tall) 7.5f else 7f, Medieval.TextSoft,

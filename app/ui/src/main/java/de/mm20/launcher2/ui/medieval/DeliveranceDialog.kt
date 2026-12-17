@@ -20,9 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
 /**
- * Framed dialog: double gold line, charcoal panel, title as a ribbon on the top edge (the same panel
- * as on Home). Same parameters as Material's AlertDialog as far as the launcher uses them; files
- * only change their import. The ribbon is drawn after the frame so no line crosses it.
+ * Dialog on a sewn piece of hide, the same panel as everywhere else (T26). Same parameters as Material's AlertDialog as far as the launcher uses them; files
+ * only change their import.
  */
 @Composable
 fun AlertDialog(
@@ -54,13 +53,13 @@ internal fun DialogPanel(
     text: (@Composable () -> Unit)? = null,
 ) {
     run {
-        Box(modifier = modifier.widthIn(max = 420.dp).padding(top = 9.dp)) {
+        Box(modifier = modifier.widthIn(max = 420.dp)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .medievalPanelBackground()
                     .medievalFrame()
-                    .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 16.dp),
+                    .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 16.dp),
             ) {
                 if (icon != null) {
                     Box(Modifier.padding(bottom = 12.dp).align(Alignment.CenterHorizontally)) { icon() }
@@ -88,7 +87,6 @@ internal fun DialogPanel(
                     confirmButton()
                 }
             }
-            Ribbon("Deliverance", Modifier.align(Alignment.TopStart).padding(start = 14.dp))
         }
     }
 }
@@ -97,7 +95,7 @@ internal fun DialogPanel(
 @Composable
 internal fun SheetBody(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().medievalFrame(bottom = false),
+        Modifier.fillMaxWidth().medievalPanelBackground().medievalFrame(bottom = false),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PennantHandle()

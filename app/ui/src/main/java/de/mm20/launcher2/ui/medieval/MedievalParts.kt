@@ -127,21 +127,7 @@ internal fun SvgIcon(
     }
 }
 
-private class RibbonShape : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val notch = 7f * density.density
-        return Outline.Generic(Path().apply {
-            moveTo(0f, 0f)
-            lineTo(size.width, 0f)
-            lineTo(size.width - notch, size.height / 2f)
-            lineTo(size.width, size.height)
-            lineTo(0f, size.height)
-            close()
-        })
-    }
-}
-
-/** Parchment panel with red ribbon tab. Positioned at [top] on the body stage (361 wide), 16 px from both sides. */
+/** Sewn hide panel with a red strip as heading. Positioned at [top] on the body stage (361 wide), 16 px from both sides. */
 @Composable
 internal fun Panel(
     top: Float,
@@ -157,50 +143,14 @@ internal fun Panel(
         modifier
             .at(inset, top)
             .size((LocalColumnWidth.current - 2 * inset).dp, height.dp)
-            .panelLook()
+            .medievalPanelBackground()
+            .medievalFrame()
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
     ) {
         content()
-        if (ribbon != null) {
-            Box(
-                Modifier
-                    .offset(12.dp, (-8).dp)
-                    .height(17.dp)
-                    .clip(RibbonShape())
-                    .background(Brush.verticalGradient(listOf(Medieval.Oxblood, Medieval.OxbloodDark)))
-                    .drawBehind {
-                        drawLine(Medieval.Gold, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
-                    }
-                    .padding(start = 11.dp, end = 17.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                MText(
-                    ribbon.uppercase(), 8.5f, Medieval.RibbonText,
-                    font = Medieval.Cinzel, bold = true, spacingEm = 0.24f,
-                )
-            }
-        }
+        if (ribbon != null) Ribbon(ribbon, Modifier.offset(12.dp, (-10).dp))
     }
 }
-
-private fun Modifier.panelLook(): Modifier = this
-    .background(Brush.verticalGradient(listOf(Medieval.PanelTop, Medieval.PanelBottom)))
-    .drawBehind {
-        val edge = 1.dp.toPx()
-        drawRect(
-            Medieval.GoldDark,
-            topLeft = Offset(edge / 2f, edge / 2f),
-            size = Size(size.width - edge, size.height - edge),
-            style = Stroke(edge),
-        )
-        val inset = 4.dp.toPx()
-        drawRect(
-            Medieval.GoldDeep.copy(alpha = 0.26f),
-            topLeft = Offset(inset, inset),
-            size = Size(size.width - 2 * inset, size.height - 2 * inset),
-            style = Stroke(1.dp.toPx()),
-        )
-    }
 
 /** Starts an activity and reports a failure instead of crashing. */
 internal fun launchSafely(context: Context, intent: Intent, what: String) {

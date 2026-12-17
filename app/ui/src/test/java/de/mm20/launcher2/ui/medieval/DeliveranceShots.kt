@@ -63,7 +63,7 @@ class DeliveranceShots {
             typography = Deliverance.typography,
         ) {
             Box(Modifier.fillMaxSize().background(Medieval.Ink)) {
-                GrainAndVignette(Modifier.fillMaxSize(), rim = 0.3f)
+                LeatherPage()
                 content()
             }
         }

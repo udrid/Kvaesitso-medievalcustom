@@ -138,8 +138,11 @@ private fun DispatchRow(n: Notification, first: Boolean, onOpen: () -> Unit, onD
     }
 }
 
+/** Title and text in one line; never logged. */
+internal fun Notification.dispatchLine(): String = listOfNotNull(dispatchTitle(), dispatchText()).joinToString(": ")
+
 /** The app's name in one short word for the gold column ("Google Play Store" is cut with an ellipsis). */
-private fun senderName(context: Context, packageName: String): String = try {
+internal fun senderName(context: Context, packageName: String): String = try {
     val pm = context.packageManager
     pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
 } catch (e: Exception) {

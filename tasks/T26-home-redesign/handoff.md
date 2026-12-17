@@ -42,3 +42,20 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
   (last 14 days, read and not kept) does. Late payments go to the late bill; the same payment seen twice counts once.
   Manual "Paid" and "Undo" in the bill list. New optional fields in `POST /bills`: `also` (payee names), `paidOn`.
 - NOT verified: real notices and real bank transactions, the look on the phone, smoothness and battery.
+
+## Third round (owner, 2026-12-16): the whole launcher in this look, a new swipe-up page, one search, Claude only by the orb
+- **Headings** are Fell English instead of blackletter (hard to read). The weekday on Home keeps its blackletter.
+- **Swipe-up page** (`Satchel.kt`, replaces `AppsHub.kt`): the apps opened most at this part of the day, "Waiting on you"
+  (bills, rain or snow ahead, dispatches), people, ten switches. Under the thumb: kinds, a letter rail (touch or slide a
+  letter, its apps appear just above), and the page's one search line. Long-press an app: pin, move to another kind, app info.
+  The launcher's own search bar and stock widgets no longer show on this page. Counts per part of the day are kept in the same
+  private preference file as before and never leave the phone.
+- **Search layer**: one search field on leather; before typing, the apps opened last. SUMMON and "Speak to the Oracle" are gone:
+  only the orb opens Claude (`Summon.kt` deleted).
+- **Icons**: woodcut emblem, else the app's own one-colour icon, else a greyed icon, else a letter (`AppGlyphs.kt`).
+- **Everything else**: settings pages, dialogs, sheets, search results, buttons, app picker and all of landscape use the hide,
+  thread, shields, coin and wax (`LeatherPage.kt`, `DeliveranceTheme.kt`, `MedievalButtons.kt`).
+- **Lock screen and always-on** (`LockPictures.kt`): drawn on the phone by the same code as Home's orb and leather, in the chosen
+  palette; the nine finished picture files are gone from the APK. Always-on files have new names, so older ones stay in Gallery.
+- New permission: `com.android.alarm.permission.SET_ALARM` (install-time, no prompt) so the Timer switch can start a timer.
+- NOT verified: all of this on the phone, the Timer and switches on One UI, smoothness of the letter rail, always-on burn-in.

@@ -103,7 +103,7 @@ class F3PaletteLive {
         }
         rule.mainClock.advanceTimeBy(1500)
         if (typing) {
-            rule.onNodeWithText("Command the Oracle", substring = true).performClick()
+            rule.onNodeWithText("Search apps, people", substring = true).performClick()
             rule.mainClock.advanceTimeBy(1500)
         }
         save("$tag-1-gold", shot())
@@ -116,7 +116,7 @@ class F3PaletteLive {
         rule.runOnUiThread { fresh++ }
         rule.mainClock.advanceTimeBy(1500)
         if (typing) {
-            rule.onNodeWithText("Command the Oracle", substring = true).performClick()
+            rule.onNodeWithText("Search apps, people", substring = true).performClick()
             rule.mainClock.advanceTimeBy(1500)
         }
         val reference = shot()

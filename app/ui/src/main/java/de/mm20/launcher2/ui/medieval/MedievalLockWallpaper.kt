@@ -2,7 +2,6 @@ package de.mm20.launcher2.ui.medieval
 
 import android.app.WallpaperManager
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.util.Log
 import java.io.File
 import java.io.FileInputStream
@@ -15,7 +14,6 @@ import java.io.FileInputStream
  */
 
 private const val Tag = "medieval"
-internal const val LockAsset = "lock/deliverance-orb-lock.jpg"
 private const val BackupFile = "lock-backup.bin"
 private const val BackupNone = "lock-backup.none"
 
@@ -60,10 +58,8 @@ internal fun setOrbAsLockWallpaper(context: Context): LockResult {
     }
     val savedOld = backupOldLockWallpaper(context, wm)
     try {
-        val bitmap = context.assets.open(LockAsset).use { BitmapFactory.decodeStream(it) }
-            ?: return LockResult(false, "The orb picture inside the app could not be read.").also {
-                Log.e(Tag, "Lock wallpaper: decode of $LockAsset returned null")
-            }
+        val m = context.resources.displayMetrics
+        val bitmap = lockPicture(context, minOf(m.widthPixels, m.heightPixels), maxOf(m.widthPixels, m.heightPixels))
         val id = wm.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
         bitmap.recycle()
         if (id == 0) {

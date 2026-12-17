@@ -99,7 +99,7 @@ private fun ringOrnament(p: Planet): List<Prim> = when (p) {
 }
 
 /** Alchemical sign, centred on 0,0, about 26 units tall before the 0.78 scale. */
-private fun sign(p: Planet): List<Prim> {
+internal fun sign(p: Planet): List<Prim> {
     val s = 0.78f
     val w = 1.7f * s
     fun line(d: String, fill: Color? = null, alpha: Float = 1f) = prim(d, fill = fill, stroke = GL, width = w, scale = s, alpha = alpha)

@@ -81,7 +81,7 @@ class ContactAlertShots {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                Box(Modifier.fillMaxSize().background(Color(0xFF0B0907))) { CommandLayerContent() }
+                Box(Modifier.fillMaxSize().background(Color(0xFF0B0907))) { People(0) }
             }
         }
         rule.mainClock.advanceTimeBy(1500)

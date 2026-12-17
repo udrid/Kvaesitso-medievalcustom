@@ -80,12 +80,6 @@ internal fun OracleScrollRow(entry: ScrollEntry, all: List<ScrollEntry>) {
         AlertDialog(
             onDismissRequest = { open = false },
             confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
-            dismissButton = {
-                TextButton(onClick = {
-                    open = false
-                    openClaude(context)
-                }) { Text("Speak to the Oracle") }
-            },
             title = { Text("The Oracle's scroll") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -1,5 +1,6 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.ui.graphics.ImageBitmap
 import android.graphics.Paint
 import android.util.Log
 import android.widget.Toast
@@ -111,6 +112,60 @@ private fun DrawScope.ringCross(cx: Float, cy: Float, radius: Float, deg: Float,
 /** The band behind the inscription. */
 private val BandInk get() = androidx.compose.ui.graphics.lerp(Medieval.Ink, Medieval.OxbloodDark, 0.12f).copy(alpha = 0.86f)
 
+/** The beaten ring with its inscription, filling a square (176 units wide). Also drawn into the lock screen picture. */
+internal fun DrawScope.orbRing(band: ImageBitmap, ring: ImageBitmap, ringFace: android.graphics.Typeface?, halo: Boolean) {
+    val k = size.width / 176f
+    // the halo goes under the band, so it does not tint the gold letters
+    if (halo) drawCircle(
+        Brush.radialGradient(0.6f to OrbHalo, 1f to Color.Transparent, center = center, radius = 104f * k),
+        radius = 104f * k,
+    )
+    // T26: the inscription band is dark so the gold letters read on leather; the rim is metal
+    // beaten metal lips round a worn dark band (the picture is 240 wide with its outer lip at 113.5)
+    val ringW = 240f * RingOuter / 113.5f * k
+    val ringAt = Offset((size.width - ringW) / 2f, (size.height - ringW) / 2f)
+    drawCircle(BandInk, radius = 75f * k, center = center, style = Stroke(20f * k))
+    material(band, Book.ringBand, ringAt, androidx.compose.ui.geometry.Size(ringW, ringW))
+    material(ring, Book.Metal, ringAt, androidx.compose.ui.geometry.Size(ringW, ringW))
+    val bandMiddle = RingText * k
+    val c = size.width / 2f
+    drawIntoCanvas { canvas ->
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = RingTextSize * k
+            textAlign = Paint.Align.CENTER
+            if (ringFace != null) typeface = ringFace
+            // Cinzel is a variable font: ask for its real Bold instead of faking it
+            if (!setFontVariationSettings("'wght' 700")) {
+                Log.e("medieval", "Cinzel weight 700 not applied to the orb ring")
+                isFakeBoldText = true
+            }
+        }
+        // real cap height of this font, so the capitals sit in the middle of the band
+        val bounds = android.graphics.Rect()
+        paint.getTextBounds("H", 0, 1, bounds)
+        val capHeight = bounds.height().toFloat()
+        val native = canvas.nativeCanvas
+        fun phrases(color: Color, dy: Float) {
+            paint.color = color.toArgb()
+            native.save()
+            native.translate(0f, dy * k)
+            RingPhrases.forEachIndexed { i, phrase ->
+                val phraseDeg = -90f + 120f * i
+                drawSpreadArcText(native, paint, phrase, c, c, bandMiddle, phraseDeg, RingPhraseDeg, capHeight)
+            }
+            native.restore()
+        }
+        phrases(Color.Black, 0.8f)
+        phrases(Book.Gold, 0f)
+    }
+    // a small cross in the middle of each gap, in the same gold
+    for (i in 0 until 3) {
+        val deg = -30f + 120f * i
+        ringCross(c, c, bandMiddle, deg, 3.8f * k, Color.Black, 0.8f * k)
+        ringCross(c, c, bandMiddle, deg, 3.8f * k, Book.Gold)
+    }
+}
+
 /** The Oracle: ring with inscription, glowing orb, label. Tap opens Claude Duet, or the Claude app without it. */
 @Composable
 internal fun OracleOrb() {
@@ -124,61 +179,12 @@ internal fun OracleOrb() {
         }
     }
 
-    val band = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.rustic_band)
-    val ring = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.rustic_ring)
+    val band = rememberPicture(R.drawable.rustic_band)
+    val ring = rememberPicture(R.drawable.rustic_ring)
 
     // ring with inscription (176 x 176 on the body stage, drawn 8% larger with the body)
     Canvas(Modifier.at(92f, 118f).size(176.dp)) {
-        val k = size.width / 176f
-        // the halo goes under the band, so it does not tint the gold letters
-        drawCircle(
-            Brush.radialGradient(0.6f to OrbHalo, 1f to Color.Transparent, center = center, radius = 104f * k),
-            radius = 104f * k,
-        )
-        // T26: the inscription band is dark so the gold letters read on leather; the rim is metal
-        // beaten metal lips round a worn dark band (the picture is 240 wide with its outer lip at 113.5)
-        val ringW = 240f * RingOuter / 113.5f * k
-        val ringAt = Offset((size.width - ringW) / 2f, (size.height - ringW) / 2f)
-        drawCircle(BandInk, radius = 75f * k, center = center, style = Stroke(20f * k))
-        material(band, Book.ringBand, ringAt, androidx.compose.ui.geometry.Size(ringW, ringW))
-        material(ring, Book.Metal, ringAt, androidx.compose.ui.geometry.Size(ringW, ringW))
-        val bandMiddle = RingText * k
-        val c = size.width / 2f
-        drawIntoCanvas { canvas ->
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = RingTextSize * k
-                textAlign = Paint.Align.CENTER
-                if (ringFace != null) typeface = ringFace
-                // Cinzel is a variable font: ask for its real Bold instead of faking it
-                if (!setFontVariationSettings("'wght' 700")) {
-                    Log.e("medieval", "Cinzel weight 700 not applied to the orb ring")
-                    isFakeBoldText = true
-                }
-            }
-            // real cap height of this font, so the capitals sit in the middle of the band
-            val bounds = android.graphics.Rect()
-            paint.getTextBounds("H", 0, 1, bounds)
-            val capHeight = bounds.height().toFloat()
-            val native = canvas.nativeCanvas
-            fun phrases(color: Color, dy: Float) {
-                paint.color = color.toArgb()
-                native.save()
-                native.translate(0f, dy * k)
-                RingPhrases.forEachIndexed { i, phrase ->
-                    val phraseDeg = -90f + 120f * i
-                    drawSpreadArcText(native, paint, phrase, c, c, bandMiddle, phraseDeg, RingPhraseDeg, capHeight)
-                }
-                native.restore()
-            }
-            phrases(Color.Black, 0.8f)
-            phrases(Book.Gold, 0f)
-        }
-        // a small cross in the middle of each gap, in the same gold
-        for (i in 0 until 3) {
-            val deg = -30f + 120f * i
-            ringCross(c, c, bandMiddle, deg, 3.8f * k, Color.Black, 0.8f * k)
-            ringCross(c, c, bandMiddle, deg, 3.8f * k, Book.Gold)
-        }
+        orbRing(band, ring, ringFace, halo = true)
     }
 
     // T9: a faint warm glint walks once round the ring every 20 s (Animations: Full only)

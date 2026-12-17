@@ -150,7 +150,7 @@ class T20Shots {
             .build()
         rule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(root, insets) }
         rule.mainClock.advanceTimeBy(1500)
-        rule.onNodeWithText("Command the Oracle", substring = true).performClick()
+        rule.onNodeWithText("Search apps, people", substring = true).performClick()
         rule.mainClock.advanceTimeBy(1500)
         save("typing-$tag-sharp", shot())
         rule.runOnUiThread { Corners.style = CornerStyle.Round; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
@@ -167,7 +167,7 @@ class T20Shots {
         ) {
             CompositionLocalProvider(LocalCornerStyle provides Corners.style) {
                 Box(Modifier.fillMaxSize().background(Medieval.Ink)) {
-                    GrainAndVignette(Modifier.fillMaxSize(), rim = 0.3f)
+                    LeatherPage()
                     content()
                 }
             }

@@ -1,5 +1,6 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.ui.res.imageResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +25,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -88,6 +88,15 @@ internal class HideBrush(private val picture: ImageBitmap) {
     val brush = ShaderBrush(shader)
     private var fitted = Size.Unspecified
 
+    /** Panels use the hide at one size everywhere (as wide as the screen), cut from a place of their own. */
+    fun cut(width: Float, seed: Float) {
+        val area = Size(width, seed)
+        if (area == fitted) return
+        fitted = area
+        val k = width / picture.width
+        shader.setLocalMatrix(android.graphics.Matrix().apply { setScale(k, k); postTranslate(-seed * 0.7f, -seed * 1.9f) })
+    }
+
     fun fit(area: Size) {
         if (area == fitted) return
         fitted = area
@@ -98,9 +107,18 @@ internal class HideBrush(private val picture: ImageBitmap) {
 
 internal fun hideScale(pictureWidth: Int, w: Float, h: Float): Float = minOf(w, h) / pictureWidth
 
+/** The material pictures, read once for the whole app: many shields and panels share one copy. */
+private val pictures = java.util.concurrent.ConcurrentHashMap<Int, ImageBitmap>()
+
+@Composable
+internal fun rememberPicture(id: Int): ImageBitmap {
+    val resources = androidx.compose.ui.platform.LocalContext.current.resources
+    return remember(id) { pictures.getOrPut(id) { ImageBitmap.imageResource(resources, id) } }
+}
+
 @Composable
 internal fun rememberLeather(): HideBrush {
-    val picture = ImageBitmap.imageResource(R.drawable.rustic_cover)
+    val picture = rememberPicture(R.drawable.rustic_cover)
     return remember(picture) { HideBrush(picture) }
 }
 
@@ -114,8 +132,8 @@ internal fun DrawScope.material(picture: ImageBitmap, tint: Color, at: Offset = 
 /** The dark piece of hide the ledger, the command line and the dispatches are written on, sewn down with waxed thread. */
 @Composable
 internal fun BookCover() {
-    val page = ImageBitmap.imageResource(R.drawable.rustic_page)
-    val thread = ImageBitmap.imageResource(R.drawable.rustic_stitch)
+    val page = rememberPicture(R.drawable.rustic_page)
+    val thread = rememberPicture(R.drawable.rustic_stitch)
     Canvas(Modifier.fillMaxSize()) {
         val u = size.width / StageWidth
         // the picture is 378 x 250 with the hide 12 in from each side; it lands 9 from the edges of the stage
@@ -140,10 +158,10 @@ internal fun BookCover() {
 
 /** A forged shield with a hide face: what an app sits on. 70 x 80 units, drawn 66 wide. */
 @Composable
-internal fun ForgedShield(modifier: Modifier = Modifier) {
-    val face = ImageBitmap.imageResource(R.drawable.rustic_face)
-    val rim = ImageBitmap.imageResource(R.drawable.rustic_rim)
-    Canvas(modifier.size(66.dp, 75.4.dp)) {
+internal fun ForgedShield(modifier: Modifier = Modifier, width: Float = 66f) {
+    val face = rememberPicture(R.drawable.rustic_face)
+    val rim = rememberPicture(R.drawable.rustic_rim)
+    Canvas(modifier.size(width.dp, (width * 75.4f / 66f).dp)) {
         val c = Offset(size.width / 2f, size.height * 0.56f)
         drawCircle(
             Brush.radialGradient(0.5f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent, center = c, radius = size.width * 0.62f),
@@ -157,7 +175,7 @@ internal fun ForgedShield(modifier: Modifier = Modifier) {
 /** The struck coin of the Treasury, 46 units wide. */
 @Composable
 internal fun BookCoin(modifier: Modifier = Modifier) {
-    val coin = ImageBitmap.imageResource(R.drawable.rustic_coin)
+    val coin = rememberPicture(R.drawable.rustic_coin)
     Canvas(modifier.size(46.dp)) {
         val u = size.width / 46f
         val ink = Medieval.palette.coinInk
@@ -176,7 +194,7 @@ internal fun BookCoin(modifier: Modifier = Modifier) {
 /** One of the four pressed wax seals (a greyscale picture tinted with the palette's wax), 66 units wide. */
 @Composable
 internal fun WaxPicture(index: Int, modifier: Modifier = Modifier) {
-    val sheet = ImageBitmap.imageResource(R.drawable.medieval_wax)
+    val sheet = rememberPicture(R.drawable.medieval_wax)
     val tint = Book.Wax
     Canvas(modifier.size(66.dp)) {
         val w = sheet.width / 4
@@ -188,10 +206,10 @@ internal fun WaxPicture(index: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Blackletter heading on the inlaid page. */
+/** Heading on the inlaid page: old book type, large (the blackletter it replaced was hard to read). */
 @Composable
 internal fun BookHeading(text: String, modifier: Modifier = Modifier) =
-    MText(text, 22f, Book.Gold, modifier, Medieval.Blackletter, bold = true)
+    MText(text, 24f, Book.Gold, modifier, Medieval.FellEnglish)
 
 /** The count on a boss: a plain red dot with the number. */
 @Composable

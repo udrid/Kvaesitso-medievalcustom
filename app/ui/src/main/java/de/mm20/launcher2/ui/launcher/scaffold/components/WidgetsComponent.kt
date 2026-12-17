@@ -80,6 +80,9 @@ internal class WidgetsComponent(
         !scrollState.canScrollForward
     }
 
+    // Deliverance T26: the default page has its own search line, so the launcher's bar stays away
+    override val showSearchBar: Boolean = target != WidgetScreenTarget.Default
+
     // In note widget
     override val hasIme: Boolean = true
 
@@ -89,6 +92,14 @@ internal class WidgetsComponent(
         insets: PaddingValues,
         state: LauncherScaffoldState
     ) {
+        if (target == WidgetScreenTarget.Default) {
+            // Deliverance T26: the swipe-up page. Widgets keep the launcher's other widget pages.
+            val satchelScope = rememberCoroutineScope()
+            de.mm20.launcher2.ui.medieval.SatchelPage(modifier, scrollState) { locked ->
+                satchelScope.launch { if (locked) state.lock() else state.unlock() }
+            }
+            return
+        }
         var editMode by rememberSaveable { mutableStateOf(false) }
 
         val scope = rememberCoroutineScope()
@@ -119,7 +130,6 @@ internal class WidgetsComponent(
                 .padding(insets),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (target == WidgetScreenTarget.Default) de.mm20.launcher2.ui.medieval.AppsHubHost() // Deliverance S5: the apps hub sits above the widgets
             WidgetColumn(
                 modifier = Modifier.widthIn(max = 900.dp).fillMaxHeight(),
                 editMode = editMode,

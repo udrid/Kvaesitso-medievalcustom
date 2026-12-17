@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.RectangleShape
 import de.mm20.launcher2.ui.medieval.PennantHandle
 import de.mm20.launcher2.ui.medieval.medievalFrame
+import de.mm20.launcher2.ui.medieval.medievalPanelBackground
 import de.mm20.launcher2.ui.ktx.toPixels
 import de.mm20.launcher2.ui.overlays.Overlay
 import kotlinx.coroutines.CancellationException
@@ -263,6 +264,7 @@ fun <T> DismissableBottomSheet(
                     ) {
                         Column(
                             modifier = Modifier
+                                .medievalPanelBackground()
                                 .medievalFrame(bottom = false)
                                 .fillMaxWidth()
                                 .consumeWindowInsets(WindowInsets.ime),

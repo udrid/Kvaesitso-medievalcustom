@@ -1,5 +1,25 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,15 +42,42 @@ fun Button(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = LocalCornerStyle.current.buttonShape(),
-    colors: ButtonColors = ButtonDefaults.buttonColors(),
-    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
+    colors: ButtonColors? = null,
+    elevation: ButtonElevation? = null,
     border: BorderStroke? = null,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
-) = androidx.compose.material3.Button(
-    onClick, modifier, enabled, shape, colors, elevation, border, contentPadding, interactionSource, content,
-)
+) {
+    // without colours of its own the button is a piece of red hide with a sewn edge (T26)
+    val hide = rememberLeather()
+    val look = if (colors != null) modifier else modifier.graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+    androidx.compose.material3.Button(
+        onClick, look, enabled, shape,
+        colors ?: ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent, contentColor = Book.Ink,
+            disabledContainerColor = Color.Transparent, disabledContentColor = Book.Sub,
+        ),
+        elevation, border, if (colors == null) PaddingValues() else contentPadding, interactionSource,
+    ) {
+        if (colors != null) content() else Row(
+            Modifier.defaultMinSize(minHeight = ButtonDefaults.MinHeight).drawBehind { drawButtonHide(hide) }.padding(contentPadding),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content,
+        )
+    }
+}
+
+private fun DrawScope.drawButtonHide(hide: HideBrush) {
+    val px = 1.dp.toPx()
+    hide.cut(300.dp.toPx(), 97f)
+    drawRect(hide.brush, colorFilter = ColorFilter.tint(lerp(Book.Wax, Color.Black, 0.12f), BlendMode.Modulate))
+    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Black.copy(alpha = 0.25f))))
+    val round = if (Corners.style == CornerStyle.Round) CornerRadius(size.height / 2f) else CornerRadius.Zero
+    drawRoundRect(
+        Book.thread.copy(alpha = 0.7f), Offset(3.5f * px, 3.5f * px), Size(size.width - 7f * px, size.height - 7f * px), round,
+        Stroke(1.3f * px, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f * px, 4f * px))),
+    )
+}
 
 @Composable
 fun FilledTonalButton(
@@ -56,7 +103,7 @@ fun OutlinedButton(
     shape: Shape = LocalCornerStyle.current.buttonShape(),
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
     elevation: ButtonElevation? = null,
-    border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled),
+    border: BorderStroke? = BorderStroke(1.5.dp, Medieval.GoldDeep.copy(alpha = if (enabled) 1f else 0.4f)),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,

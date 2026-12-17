@@ -22,14 +22,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun Preference(
+fun Preference( // Deliverance: rows are a shade on the hide, not a flat block
     title: @Composable (() -> Unit),
     summary: @Composable (() -> Unit)? = null,
     icon: @Composable (() -> Unit)? = null,
     onClick: () -> Unit = {},
     controls: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
+    containerColor: Color = Color.Black.copy(alpha = 0.18f),
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -92,7 +92,7 @@ fun Preference(
     onClick: () -> Unit = {},
     controls: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
+    containerColor: Color = Color.Black.copy(alpha = 0.18f),
 ) {
     Preference(
         title = {
@@ -121,7 +121,7 @@ fun Preference(
     onClick: () -> Unit = {},
     controls: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
+    containerColor: Color = Color.Black.copy(alpha = 0.18f),
 ) {
     Preference(
         title,

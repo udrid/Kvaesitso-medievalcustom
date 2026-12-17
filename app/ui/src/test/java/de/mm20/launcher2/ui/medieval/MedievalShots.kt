@@ -128,7 +128,7 @@ class MedievalShots {
         rule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(root, insets) }
         rule.mainClock.advanceTimeBy(1500)
         if (openCommand) {
-            rule.onNodeWithText("Command the Oracle", substring = true).performClick()
+            rule.onNodeWithText("Search apps, people", substring = true).performClick()
             rule.mainClock.advanceTimeBy(1500)
         }
         val bmp = rule.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)

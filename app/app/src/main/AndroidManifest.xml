@@ -7,6 +7,8 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Deliverance T26: the Timer and Alarm studs ask the clock app (a normal permission, nothing to grant) -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.SET_ALARM" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.GET_ACCOUNTS" />

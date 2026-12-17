@@ -69,8 +69,8 @@ private fun keepOldWallpaper(context: Context, wm: WallpaperManager): Boolean {
     }
 }
 
-/** The leather of Home as a picture: same hide, same tint, light a third of the way down, darker at the edges. */
-internal fun leatherPicture(context: Context, w: Int, h: Int): Bitmap {
+/** The leather of Home as a picture: same hide, same tint, darker at the edges; the light falls [light] of the way down. */
+internal fun leatherPicture(context: Context, w: Int, h: Int, light: Float = 0.39f): Bitmap {
     val tile = BitmapFactory.decodeResource(
         context.resources, R.drawable.rustic_cover, BitmapFactory.Options().apply { inScaled = false },
     )
@@ -88,7 +88,7 @@ internal fun leatherPicture(context: Context, w: Int, h: Int): Bitmap {
     canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
         isDither = true
         shader = RadialGradient(
-            w / 2f, h * 0.39f, h * 0.52f,
+            w / 2f, h * light, h * 0.52f,
             intArrayOf(black(0.2f), black(0.32f), black(0.56f), black(0.78f)), floatArrayOf(0f, 0.3f, 0.6f, 1f),
             Shader.TileMode.CLAMP,
         )

@@ -1,5 +1,7 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -155,32 +157,10 @@ internal fun TreasuryPanel() {
                 .at(12f, 14f)
                 .size(38.dp)
                 .clip(CircleShape)
-                .clickable(enabled = t.connected) { revealed = !revealed }
-                .background(
-                    Brush.radialGradient(
-                        listOf(Medieval.palette.coinA, Medieval.palette.coinB),
-                        center = Offset(40f, 33f),
-                        radius = 90f,
-                    )
-                )
-                .border(2.dp, Medieval.palette.coinRim, CircleShape),
+                .clickable(enabled = t.connected) { revealed = !revealed },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.size(34.dp)) {
-                val k = size.width / 34f
-                val ink = Medieval.palette.coinInk
-                drawCircle(
-                    ink, radius = 10f * k, center = center,
-                    style = Stroke(
-                        1.6f * k, cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.5f * k, 3f * k)),
-                    ),
-                )
-                val w = 1.6f * k
-                drawLine(ink, Offset(17f * k, 10f * k), Offset(17f * k, 24f * k), w, StrokeCap.Round)
-                drawLine(ink, Offset(12f * k, 13f * k), Offset(22f * k, 13f * k), w, StrokeCap.Round)
-                drawLine(ink, Offset(12f * k, 20f * k), Offset(22f * k, 20f * k), w, StrokeCap.Round)
-            }
+            BookCoin(Modifier.requiredSize(46.dp).graphicsLayer { scaleX = 0.86f; scaleY = 0.86f })
         }
         // landscape column (222 wide): total on top, quest line, bar and percentage under it
         MText(

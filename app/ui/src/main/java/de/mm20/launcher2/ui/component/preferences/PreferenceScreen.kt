@@ -5,7 +5,7 @@ import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import de.mm20.launcher2.ui.medieval.GrainAndVignette
+import de.mm20.launcher2.ui.medieval.LeatherPage
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,8 +90,8 @@ fun PreferenceScreen(
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Box {
-            // Deliverance: film grain and a weak vignette BEHIND the list (static, drawn once), text stays crisp.
-            GrainAndVignette(Modifier.fillMaxSize(), rim = 0.3f)
+            // Deliverance: the leather page BEHIND the list (static), text stays crisp.
+            LeatherPage()
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -133,6 +133,7 @@ fun DragAndDropPreferenceScreen(
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
+        LeatherPage()
         LazyDragAndDropColumn(
             modifier = Modifier
                 .fillMaxSize()

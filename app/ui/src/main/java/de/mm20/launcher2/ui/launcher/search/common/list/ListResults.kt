@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Alignment
 import de.mm20.launcher2.ui.medieval.Ribbon
 import de.mm20.launcher2.ui.medieval.medievalFrame
+import de.mm20.launcher2.ui.medieval.medievalPanelBackground
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -175,7 +176,7 @@ fun LazyItemScope.ListItemSurface(
                     shape,
                     true,
                 )
-                .background(MaterialTheme.colorScheme.surface.copy(backgroundAlpha)),
+                .medievalPanelBackground(backgroundAlpha),
             verticalArrangement = if (reverse) Arrangement.BottomReversed else Arrangement.Top
         ) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {

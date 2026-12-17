@@ -103,6 +103,17 @@ internal fun OrbGlass(modifier: Modifier = Modifier) {
     }
 }
 
+/** The orb at rest, for pictures (lock screen, always-on): smoke, heart, glass and setting, filling a square. */
+internal fun DrawScope.orbStill(smoke: ImageBitmap, glass: ImageBitmap, setting: ImageBitmap) {
+    val dst = IntSize(size.width.toInt(), size.height.toInt())
+    fun layer(p: ImageBitmap, mode: BlendMode = BlendMode.SrcOver) =
+        drawImage(p, IntOffset.Zero, IntSize(p.width, p.height), IntOffset.Zero, dst, blendMode = mode, filterQuality = FilterQuality.High)
+    layer(smoke)
+    heart(size.width, 1f, 1f)
+    layer(glass, BlendMode.Plus)
+    layer(setting)
+}
+
 /** Bloom + four-point star + bright point at the centre ([glow] scales brightness, [grow] the size). */
 private fun DrawScope.heart(w: Float, glow: Float, grow: Float) {
     val bloom = 0.17f * w * grow

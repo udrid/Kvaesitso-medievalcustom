@@ -20,3 +20,10 @@ Second round:
 12. Home has no gold line round the edges. The little castle scene moves. Tap it: "The skies" opens. Touch an hour: the scene changes.
 13. Tap the bill on the right. Tap "Paid" on one: it moves to "Paid lately". Tap "Undo": it comes back.
 14. Pay a bill. When the thank-you email arrives, the bill goes to "Paid lately" by itself.
+
+Third round:
+15. Swipe up on Home. One search line, at the bottom. Slide a finger over the letters: the apps change as you slide, and stay when you let go.
+16. Tap the lit letter again: the page goes back to "This morning" (or the part of the day it is).
+17. Hold an app there: "Pin to the top" works. Tap Timer, then 1: a one-minute timer starts.
+18. Tap the search line and type. The results are on leather. There is no Claude button; only the orb opens Claude.
+19. Lock the phone and wake it: leather with the orb, and the clock is easy to read. The always-on picture shows the same ring.

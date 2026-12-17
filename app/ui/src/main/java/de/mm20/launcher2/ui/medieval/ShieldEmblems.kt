@@ -1,5 +1,6 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -194,14 +195,20 @@ internal fun LetterShield(label: String, modifier: Modifier = Modifier) {
         }
         MText(
             letter, 17f, Medieval.ShieldFill, Modifier.offset(0.dp, 1.dp),
-            font = Medieval.Blackletter, bold = true,
+            font = Medieval.Cinzel, bold = true,
         )
     }
 }
 
-/** What a shield shows for [packageName]: its emblem, or the letter shield. Never the app's own icon. */
+/** What a shield shows for [packageName]: its hand-drawn emblem, else the app's own mark in metal, else a letter. Never in the app's own colours. */
 @Composable
 internal fun ShieldEmblem(packageName: String, label: String) {
     val parts = ShieldEmblems.forPackage(packageName)
-    if (parts != null) EmblemIcon(parts, 26f) else LetterShield(label)
+    if (parts != null) {
+        EmblemIcon(parts, 26f)
+        return
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val glyph = remember(packageName) { AppGlyphs.get(context, packageName) }
+    if (glyph != null) GlyphIcon(glyph, if (glyph.line) 28f else 25f) else LetterShield(label)
 }

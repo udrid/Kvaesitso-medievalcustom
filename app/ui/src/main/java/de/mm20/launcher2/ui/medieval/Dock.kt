@@ -1,5 +1,6 @@
 package de.mm20.launcher2.ui.medieval
 
+import androidx.compose.foundation.layout.requiredSize
 import android.content.Intent
 import android.provider.MediaStore
 import android.provider.Settings
@@ -35,7 +36,7 @@ private fun RowScope.WaxSeal(index: Int, icon: List<String>, name: String, label
     val welcome = LocalWelcome.current
     val density = LocalDensity.current.density
     val wax = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(WaxPath).toPath() }
-    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(
             Modifier
                 .size(54.dp)
@@ -44,25 +45,13 @@ private fun RowScope.WaxSeal(index: Int, icon: List<String>, name: String, label
                 .clickable(interactionSource = tap.source, indication = null) { tap.open { launchSafely(context, intent(), name) } },
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(Modifier.size(54.dp)) {
-                val k = size.width / 54f
-                val wax = androidx.compose.ui.graphics.vector.PathParser().parsePathString(WaxPath).toPath()
-                val m = androidx.compose.ui.graphics.Matrix()
-                m.scale(k, k)
-                wax.transform(m)
-                drawPath(wax, Medieval.Wax)
-                drawCircle(Medieval.WaxEdge, radius = 19f * k, center = center, style = Stroke(2f * k))
-                drawCircle(
-                    Color(0x2EFFBE96), radius = 19f * k, center = Offset(center.x - 0.6f * k, center.y - 0.6f * k),
-                    style = Stroke(1f * k),
-                )
-            }
-            SvgIcon(icon, 24f, Medieval.GoldLight)
+            WaxPicture(index, Modifier.requiredSize(62.dp))
+            SvgIcon(icon, 24f, Book.Ink, strokeWidth = 1.7f)
             // S7: the two halves of the seal cover the emblem until the welcome breaks them
             Canvas(Modifier.size(54.dp)) { welcomeSealHalves(index, welcome.ms, wax) }
         }
         MText(
-            label, 8.5f, Medieval.Cap, font = Medieval.Cinzel, bold = true, spacingEm = 0.2f,
+            label, 15f, Book.Ink, shadow = BookShadow,
             modifier = Modifier.graphicsLayer {
                 if (welcome.playing) {
                     alpha = welcome.alpha(Rise.Dock)
@@ -137,11 +126,11 @@ internal fun Dock() {
         Modifier.at(0f, 566f + BodyLift / BodyScaleF).width(width.dp),
         horizontalArrangement = Arrangement.Center,
     ) {
-        WaxSeal(0, MedievalIcons.Phone, "Phone", "HERALD") { Intent(Intent.ACTION_DIAL) }
-        WaxSeal(1, MedievalIcons.Camera, "Camera", "PORTRAIT") { Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA) }
-        WaxSeal(2, MedievalIcons.Compass, "Browser", "ROAD") {
+        WaxSeal(0, MedievalIcons.Phone, "Phone", "Herald") { Intent(Intent.ACTION_DIAL) }
+        WaxSeal(1, MedievalIcons.Camera, "Camera", "Portrait") { Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA) }
+        WaxSeal(2, MedievalIcons.Compass, "Browser", "Road") {
             Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
         }
-        WaxSeal(3, MedievalIcons.Anvil, "Settings", "SMITHY") { Intent(Settings.ACTION_SETTINGS) }
+        WaxSeal(3, MedievalIcons.Anvil, "Settings", "Smithy") { Intent(Settings.ACTION_SETTINGS) }
     }
 }
