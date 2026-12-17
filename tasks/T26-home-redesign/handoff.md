@@ -59,3 +59,5 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
   palette; the nine finished picture files are gone from the APK. Always-on files have new names, so older ones stay in Gallery.
 - The Timer switch uses `com.android.alarm.permission.SET_ALARM`, which the app already had.
 - NOT verified: all of this on the phone, the Timer and switches on One UI, smoothness of the letter rail, always-on burn-in.
+- Build 38 was put on the phone and taken off again within minutes: the launcher showed "you've locked yourself out", because it only
+  knew pages with the launcher's own search bar. `ScaffoldComponent.offersSearch` + `LockedOutTest` fix that. Pictures do not cover the scaffold.

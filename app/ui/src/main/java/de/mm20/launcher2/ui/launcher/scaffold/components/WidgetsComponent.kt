@@ -83,6 +83,7 @@ internal class WidgetsComponent(
 
     // Deliverance T26: the default page has its own search line, so the launcher's bar stays away
     override val showSearchBar: Boolean = target != WidgetScreenTarget.Default
+    override val offersSearch: Boolean = true
 
     // In note widget
     override val hasIme: Boolean = true

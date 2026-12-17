@@ -25,6 +25,12 @@ internal abstract class ScaffoldComponent {
     open val showSearchBar: Boolean = true
 
     /**
+     * Deliverance T26: true if the owner can search from this page, with the launcher's bar or with a search line of its own.
+     * A launcher where no page has this is taken for locked out ([ScaffoldConfiguration.isUseless]).
+     */
+    open val offersSearch: Boolean get() = showSearchBar
+
+    /**
      * Whether haptic feedback should be used when the component is activated / dismissed.
      */
     open val hapticFeedback: Boolean = true
