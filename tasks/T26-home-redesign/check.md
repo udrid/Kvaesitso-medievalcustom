@@ -1,3 +1,20 @@
+# T26 final check, rounds 2 and 3: PASS (459a0b0c3)
+
+Read 2026-12-17, only this last diff. The last should-fix is closed: any payment or `paidOn` within 10 days for any bill the
+payment names now stops it, whatever its source, so the same payment read again cannot move on to a second bill. The tests
+cover the re-read bank line, `paidOn` and a later payment. Suite: 156 run, 0 failed (the coordinator's run, not repeated here).
+
+Nits left, none holds the push:
+- A bill marked by hand 11 to 14 days after it was paid is outside the 10 days, so the bank's old line could still mark another
+  due bill with that payee. "Undo" puts it right.
+- Two real payments to one payee within 10 days: the second bill needs a tap on "Paid" (on purpose).
+- "Recently used" with apps in it has not been seen in its new spacing.
+
+Still only the phone can show: the letter rail against Samsung's back gesture, smoothness, real notices and bank lines, the
+switches and Timer, the lock picture and its copy, always-on.
+
+---
+# Earlier re-check, kept for the record
 # T26 re-check of the fixes (d7e3467e2): FIX FIRST, one item left
 
 Read 2026-12-17 in the main checkout. No build, no phone. The test results are the coordinator's, not run here.
