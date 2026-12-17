@@ -48,6 +48,7 @@ fun LauncherSearchBar(
     darkColors: Boolean = false,
     bottomSearchBar: Boolean = false,
     searchBarOffset: () -> Int = { 0 },
+    canFocus: Boolean = true,
     onKeyboardActionGo: (KeyboardActionScope.() -> Unit)? = null
 ) {
     val focusManager = LocalFocusManager.current
@@ -144,6 +145,7 @@ fun LauncherSearchBar(
                 )
             },
             focusRequester = focusRequester,
+            canFocus = canFocus,
             onFocus = { onFocusChange(true) },
             onUnfocus = { onFocusChange(false) },
             onKeyboardActionGo = onKeyboardActionGo

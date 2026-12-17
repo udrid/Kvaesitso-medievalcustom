@@ -65,3 +65,6 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
   page (opened the old search); Home from the search line went back to the page instead of Home; app results had flat boxes and coloured icons;
   switch and list rows were a different red from the rest; the Wi-Fi switch could not read its state (ACCESS_WIFI_STATE, a normal permission);
   the weather scene showed the sun at night with the German weather service (its icon name now decides); ledger title sat too close to its rows.
+- Seen on the phone with build 40: Home pressed after typing in the search layer landed on the old search page in most tries. The hidden
+  bar took the cursor when the layer's field went away. Fixed after build 40 (`searchBarCanFocus`, `HiddenBarFocusTest`, 161 tests pass);
+  NOT yet seen on the phone, and needs the final check before a push.

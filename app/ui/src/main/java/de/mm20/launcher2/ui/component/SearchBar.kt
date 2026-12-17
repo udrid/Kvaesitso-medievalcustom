@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -60,6 +61,7 @@ fun SearchBar(
     reverse: Boolean = false,
     darkColors: Boolean = false,
     readOnly: Boolean = false,
+    canFocus: Boolean = true,
     menu: @Composable RowScope.() -> Unit = {},
     actions: @Composable ColumnScope.() -> Unit = {},
     onKeyboardActionGo: (KeyboardActionScope.() -> Unit)? = null
@@ -171,6 +173,7 @@ fun SearchBar(
                                     if (it.hasFocus) onFocus()
                                 }
                                 .focusRequester(focusRequester)
+                                .focusProperties { this.canFocus = canFocus }
                                 .fillMaxWidth()
                                 .semantics {
                                     contentDescription = context.getString(R.string.search_bar_placeholder)

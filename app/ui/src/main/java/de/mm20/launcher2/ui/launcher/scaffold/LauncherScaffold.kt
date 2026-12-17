@@ -1385,6 +1385,7 @@ internal fun LauncherScaffold(
                     searchBarOffset = { state.currentSearchBarOffset.roundToInt() },
                     style = config.searchBarStyle,
                     focused = state.isSearchBarFocused,
+                    canFocus = config.searchBarCanFocus(state.currentComponent),
                     actions = searchActions,
                     level = { state.searchBarLevel },
                     bottomSearchBar = config.searchBarPosition == SearchBarPosition.Bottom,
@@ -1670,6 +1671,13 @@ private fun Modifier.secondaryPageAnimation(
                 .clip(shape)
         }
 }
+
+/**
+ * Deliverance T26: a bar nobody can see must not take the cursor. When the search layer closed, Android handed the
+ * cursor to the hidden bar, and the old search page opened by itself.
+ */
+internal fun ScaffoldConfiguration.searchBarCanFocus(open: ScaffoldComponent?): Boolean =
+    searchBarStyle != SearchBarStyle.Hidden || homeComponent is SearchComponent || open?.showSearchBar == true
 
 private fun Modifier.searchBarAnimation(
     state: LauncherScaffoldState,
