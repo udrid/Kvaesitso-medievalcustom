@@ -1,5 +1,8 @@
 package de.mm20.launcher2.ui.launcher.search.common.grid
 
+import androidx.compose.foundation.layout.size
+import de.mm20.launcher2.ui.medieval.ShieldEmblem
+import de.mm20.launcher2.ui.medieval.ForgedShield
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
@@ -157,7 +160,7 @@ fun GridItem(
         val iconShape = LocalIconShape.current
 
         Box(
-            modifier = if (highlight) {
+            modifier = if (highlight && item !is Application) {
                 Modifier
                     .background(
                         MaterialTheme.colorScheme.surfaceVariant,
@@ -168,7 +171,16 @@ fun GridItem(
                     contentDescription = item.label
                 },
         ) {
-            ShapedLauncherIcon(
+            if (item is Application) {
+                // Deliverance T26: apps sit on the same shields as everywhere else
+                Box(
+                    Modifier.size(62.dp, 67.dp).onGloballyPositioned { bounds = it.boundsInWindow().roundToIntRect() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ForgedShield(width = 58f)
+                    ShieldEmblem(item.componentName.packageName, item.label)
+                }
+            } else ShapedLauncherIcon(
                 modifier = Modifier
                     .padding(4.dp)
                     .onGloballyPositioned {

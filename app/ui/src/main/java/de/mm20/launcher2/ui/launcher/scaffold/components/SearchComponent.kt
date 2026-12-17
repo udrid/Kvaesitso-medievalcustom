@@ -1,5 +1,6 @@
 package de.mm20.launcher2.ui.launcher.scaffold.components
 
+import de.mm20.launcher2.ui.medieval.leatherPage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -83,7 +84,7 @@ internal class SearchComponent(
         }
 
         Box(
-            modifier = modifier,
+            modifier = modifier.leatherPage(),
             contentAlignment = Alignment.Center
         ) {
 

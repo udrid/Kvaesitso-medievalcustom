@@ -97,7 +97,10 @@ internal class WidgetsComponent(
         if (target == WidgetScreenTarget.Default) {
             // Deliverance T26: the swipe-up page. Widgets keep the launcher's other widget pages.
             val satchelScope = rememberCoroutineScope()
-            de.mm20.launcher2.ui.medieval.SatchelPage(modifier, scrollState, closed) { locked ->
+            de.mm20.launcher2.ui.medieval.SatchelPage(
+                modifier, scrollState, closed,
+                onHome = { satchelScope.launch { state.unlock(); state.reset() } },
+            ) { locked ->
                 satchelScope.launch { if (locked) state.lock() else state.unlock() }
             }
             return

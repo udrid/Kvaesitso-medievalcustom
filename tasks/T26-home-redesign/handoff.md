@@ -61,3 +61,7 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
 - NOT verified: all of this on the phone, the Timer and switches on One UI, smoothness of the letter rail, always-on burn-in.
 - Build 38 was put on the phone and taken off again within minutes: the launcher showed "you've locked yourself out", because it only
   knew pages with the launcher's own search bar. `ScaffoldComponent.offersSearch` + `LockedOutTest` fix that. Pictures do not cover the scaffold.
+- Seen on the phone with build 39 and fixed for build 40: the launcher's unseen search bar still took touches at the top of the swipe-up
+  page (opened the old search); Home from the search line went back to the page instead of Home; app results had flat boxes and coloured icons;
+  switch and list rows were a different red from the rest; the Wi-Fi switch could not read its state (ACCESS_WIFI_STATE, a normal permission);
+  the weather scene showed the sun at night with the German weather service (its icon name now decides); ledger title sat too close to its rows.

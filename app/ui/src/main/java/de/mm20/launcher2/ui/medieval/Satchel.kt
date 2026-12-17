@@ -124,7 +124,7 @@ internal fun nextWeather(hourly: List<Forecast>, now: Long, hours: Int = 12): Pa
 
 /** The page wired to the phone. [closed] counts how often it was swiped away; [onLock] holds the launcher's swipes while the search layer is open. */
 @Composable
-internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, closed: Int = 0, onLock: (Boolean) -> Unit = {}) {
+internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, closed: Int = 0, onHome: () -> Unit = {}, onLock: (Boolean) -> Unit = {}) {
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
@@ -145,6 +145,8 @@ internal fun SatchelPage(modifier: Modifier, scroll: ScrollState, closed: Int = 
     }
     var searching by remember { mutableStateOf(false) }
     LaunchedEffect(searching) { onLock(searching) }
+    // the Home button goes Home from the search layer too, not back to this page
+    HomePressed.Listen { if (searching) { searching = false; onHome() } }
     CompositionLocalProvider(LocalMotion provides rememberMotion()) {
         Box(modifier.fillMaxSize().leatherPage(dim = 0.12f)) {
             Satchel(apps, tick, scroll, onChanged = { tick++ }, closed = closed) { searching = true }
@@ -289,7 +291,7 @@ private fun rememberWaiting(vm: MedievalHomeVM, dispatches: List<Notification>, 
                 add(Waiting("Bill", "No payment seen for ${it.bill.name}", urgent = true) { showBills = true })
             }
             billsAhead(bills, today, payments).filter { it.day <= today.plusDays(7) }.take(2).forEach {
-                add(Waiting("Bill", "${it.bill.name} is due ${dueWhen(it.day, today)}", urgent = it.day <= today.plusDays(1)) { showBills = true })
+                add(Waiting("Bill", "${it.bill.name}${if (it.bill.name.endsWith("renews")) "" else " is due"} ${dueWhen(it.day, today)}", urgent = it.day <= today.plusDays(1)) { showBills = true })
             }
             events.firstOrNull { it.endTime >= now && (it.startTime ?: it.endTime) < now + 48 * 3_600_000L }?.let { e ->
                 val at = e.startTime ?: e.endTime

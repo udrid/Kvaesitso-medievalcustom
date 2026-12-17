@@ -1696,7 +1696,8 @@ private fun Modifier.searchBarAnimation(
 
     val modifier =
         if (component?.showSearchBar == false && config.searchBarStyle == SearchBarStyle.Hidden) {
-            Modifier.alpha(0f)
+            // Deliverance T26: not only unseen but out of reach; unseen, it still took the touches at the top of the page
+            Modifier.offset(y = (-4000).dp).alpha(0f)
         } else {
             Modifier.offset(y = offset)
         }

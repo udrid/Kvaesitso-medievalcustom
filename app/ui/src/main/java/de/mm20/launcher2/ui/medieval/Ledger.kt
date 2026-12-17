@@ -139,8 +139,8 @@ internal fun Ledger(vm: MedievalHomeVM) {
     }
 
     if (!LocalLandscape.current) {
-        BookHeading("Today's ledger", Modifier.at(36f, 507f))
-        Column(Modifier.at(36f, 534f).width(318.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        BookHeading("Today's ledger", Modifier.at(36f, 504f))
+        Column(Modifier.at(36f, 536f).width(318.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when {
                 hasPermission == false -> BookLedgerRow("", "Tap to show your calendar") {
                     (context as? AppCompatActivity)?.let {

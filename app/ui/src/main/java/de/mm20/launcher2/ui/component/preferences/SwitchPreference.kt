@@ -21,7 +21,7 @@ fun SwitchPreference(
     value: Boolean,
     onValueChanged: (Boolean) -> Unit,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
+    containerColor: Color = Color.Black.copy(alpha = 0.18f), // Deliverance: the same shade as every other row
 ) {
     Preference(
         title = title,

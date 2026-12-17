@@ -67,7 +67,9 @@ internal class BrightSkyProvider(
                     location = locationName,
                     maxTemp = weather.temperature ?: continue,
                     minTemp = weather.temperature,
-                    night = (weather.sunshine ?: 100.0).roundToInt() == 0,
+                    // Deliverance T26: outside Germany there is no sunshine value; the icon name says day or night
+                    night = weather.icon?.let { if (it.endsWith("-night")) true else if (it.endsWith("-day")) false else null }
+                        ?: ((weather.sunshine ?: 100.0).roundToInt() == 0),
                     pressure = weather.pressureMsl ?: -1.0,
                     provider = "Deutscher Wetterdienst",
                     providerUrl = "https://www.dwd.de/",

@@ -1,19 +1,17 @@
 package de.mm20.launcher2.ui.launcher.search.common.grid
 
-import androidx.compose.foundation.background
+import de.mm20.launcher2.ui.medieval.medievalPanelBackground
+import de.mm20.launcher2.ui.medieval.medievalFrame
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.mm20.launcher2.search.SavableSearchable
-import de.mm20.launcher2.ui.ktx.withCorners
-import de.mm20.launcher2.ui.theme.transparency.transparency
 import kotlin.math.ceil
 
 fun <T : SavableSearchable> LazyListScope.GridResults(
@@ -38,15 +36,8 @@ fun <T : SavableSearchable> LazyListScope.GridResults(
                         top = if (reverse && isTop) 8.dp else 0.dp,
                         bottom = if (!reverse && isBottom) 8.dp else 0.dp,
                     )
-                    .background(
-                        MaterialTheme.colorScheme.surface.copy(alpha = MaterialTheme.transparency.surface),
-                        MaterialTheme.shapes.medium.withCorners(
-                            topStart = isTop,
-                            topEnd = isTop,
-                            bottomEnd = isBottom,
-                            bottomStart = isBottom,
-                        )
-                    )
+                    .medievalPanelBackground()
+                    .medievalFrame(top = isTop, bottom = isBottom)
             ) {
                 before()
             }
@@ -73,20 +64,17 @@ fun <T : SavableSearchable> LazyListScope.GridResults(
                     top = if (reverse && isLast) 8.dp else 0.dp,
                     bottom = if (!reverse && isLast) 8.dp else 0.dp,
                 )
-                .background(
-                    MaterialTheme.colorScheme.surface.copy(alpha = MaterialTheme.transparency.surface),
-                    MaterialTheme.shapes.medium.withCorners(
-                        topStart = isFirst && !reverse || isLast && reverse,
-                        topEnd = isFirst && !reverse || isLast && reverse,
-                        bottomEnd = isLast && !reverse || isFirst && reverse,
-                        bottomStart = isLast && !reverse || isFirst && reverse,
-                    )
+                // Deliverance T26: the rows read as one sewn piece of hide
+                .medievalPanelBackground()
+                .medievalFrame(
+                    top = isFirst && !reverse || isLast && reverse,
+                    bottom = isLast && !reverse || isFirst && reverse,
                 )
                 .padding(
-                    top = if (isTopRow) 8.dp else 0.dp,
-                    bottom = if (isBottomRow) 8.dp else 0.dp,
-                    start = if (columns == 1) 0.dp else 4.dp,
-                    end = if (columns == 1) 0.dp else 4.dp,
+                    top = if (isTopRow) 12.dp else 0.dp,
+                    bottom = if (isBottomRow) 10.dp else 0.dp,
+                    start = if (columns == 1) 0.dp else 8.dp,
+                    end = if (columns == 1) 0.dp else 8.dp,
                 )
         ) {
             Row {
@@ -121,15 +109,8 @@ fun <T : SavableSearchable> LazyListScope.GridResults(
                         top = if (reverse) 8.dp else 0.dp,
                         bottom = if (!reverse) 8.dp else 0.dp,
                     )
-                    .background(
-                        MaterialTheme.colorScheme.surface.copy(alpha = MaterialTheme.transparency.surface),
-                        MaterialTheme.shapes.medium.withCorners(
-                            topStart = isTop,
-                            topEnd = isTop,
-                            bottomEnd = isBottom,
-                            bottomStart = isBottom,
-                        )
-                    )
+                    .medievalPanelBackground()
+                    .medievalFrame(top = isTop, bottom = isBottom)
             ) {
                 after()
             }

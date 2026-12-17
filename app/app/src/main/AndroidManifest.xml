@@ -7,6 +7,8 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Deliverance T26: lets the Wi-Fi switch show whether Wi-Fi is on (a normal permission, nothing to grant) -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.SET_ALARM" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.GET_ACCOUNTS" />
