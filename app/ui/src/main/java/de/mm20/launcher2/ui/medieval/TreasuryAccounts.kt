@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.mm20.launcher2.oraclebridge.Bill
 import de.mm20.launcher2.oraclebridge.BillPayment
+import de.mm20.launcher2.oraclebridge.BillStore
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.time.Instant
@@ -166,11 +168,31 @@ internal fun TreasuryAccountsDialog(t: TreasuryState, onClose: () -> Unit) {
                     }
                 }
                 if (t.accounts.isNotEmpty() && (t.debt ?: 0.0) > 0.0) Text("Owed: ${money.format(t.debt)}")
+                val bills by BillStore.bills.collectAsState()
+                val payments by BillStore.payments.collectAsState()
+                val today = LocalDate.now()
+                val out = remember(bills, payments, t.bankSeen, today) { goingOut(bills, payments, t.bankSeen, today) }
+                val hand = t.inHand
+                if (out.isNotEmpty() && hand != null) {
+                    Text(
+                        "Paid, not taken by the bank yet: " + out.joinToString(", ") { "${it.name} ${money.format(it.amount)}" } +
+                            ". In hand shows ${money.format(hand - out.sumOf { it.amount })} after these.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                val stamp = DateTimeFormatter.ofPattern("EEE MMM d, h:mm a")
                 if (t.updated > 0) {
                     val at = Instant.ofEpochMilli(t.updated).atZone(ZoneId.systemDefault())
-                    Text("Checked ${at.format(DateTimeFormatter.ofPattern("EEE h:mm a"))}", style = MaterialTheme.typography.bodySmall)
+                    Text("Checked ${at.format(stamp)}", style = MaterialTheme.typography.bodySmall)
                 }
-                t.error?.let { Text(it, color = Medieval.RubricSoft) }
+                if (t.bankAsOf > 0) {
+                    val at = Instant.ofEpochMilli(t.bankAsOf).atZone(ZoneId.systemDefault())
+                    Text("Banks last read by SimpleFIN ${at.format(stamp)}", style = MaterialTheme.typography.bodySmall)
+                }
+                t.error?.let {
+                    Text(it, color = Medieval.RubricSoft)
+                    Text("If it asks you to sign in again, do that on the SimpleFIN Bridge site, then tap Refresh.", style = MaterialTheme.typography.bodySmall)
+                }
                 TextButton(enabled = !busy, onClick = {
                     if (confirm) {
                         TreasuryData.disconnect(context)

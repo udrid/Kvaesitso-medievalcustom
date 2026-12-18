@@ -11,11 +11,12 @@ import java.time.LocalDate
 /**
  * One bill: [due] is an ISO date (yyyy-MM-dd); [monthly] bills come back on the same day every month.
  * [also] are the names its payments go by in notices and at the bank (then the plain [name] does not count, so a
- * bill called "Water" is not matched by the word water). [paidOn] is the last payment known when the list was made.
+ * bill called "Water" is not matched by the word water). [paidOn] is the last payment known when the list was made,
+ * [paidAmount] what it was (it can differ from the estimate for the next one).
  */
 data class Bill(
     val name: String, val amount: Double?, val about: Boolean, val due: String, val monthly: Boolean,
-    val also: List<String> = emptyList(), val paidOn: String? = null,
+    val also: List<String> = emptyList(), val paidOn: String? = null, val paidAmount: Double? = null,
 )
 
 /**
@@ -104,6 +105,7 @@ object BillStore {
             if (it.amount != null) o.put("amount", it.amount)
             if (it.also.isNotEmpty()) o.put("also", JSONArray(it.also))
             if (it.paidOn != null) o.put("paidOn", it.paidOn)
+            if (it.paidAmount != null) o.put("paidAmount", it.paidAmount)
             arr.put(o)
         }
     }
@@ -120,6 +122,7 @@ object BillStore {
                 o.optBoolean("about", false), due, o.optBoolean("monthly", false),
                 o.optJSONArray("also")?.let { a -> (0 until a.length()).map { a.getString(it).trim().take(60) }.filter { it.isNotEmpty() } }.orEmpty(),
                 if (o.isNull("paidOn")) null else o.getString("paidOn").also { LocalDate.parse(it) },
+                if (o.isNull("paidAmount")) null else o.getDouble("paidAmount").takeIf { it.isFinite() && it > 0 },
             )
         }
     }

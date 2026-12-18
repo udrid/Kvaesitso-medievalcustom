@@ -62,6 +62,7 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
     val today = now.toLocalDate()
     val payments by BillStore.payments.collectAsState()
     val due = remember(bills, payments, today) { billsAhead(bills, today, payments) }
+    val out = remember(bills, payments, t.bankSeen, today) { goingOut(bills, payments, t.bankSeen, today).sumOf { it.amount } }
     var open by remember { mutableStateOf<String?>(null) }
     HomePressed.Listen { open = null }
     val money = remember { NumberFormat.getCurrencyInstance(Locale.US) }
@@ -70,7 +71,7 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
         !t.connected -> "Tap to connect"
         t.inHand == null -> if (t.error != null) "Unavailable" else "Counting…"
         !revealed -> "••••"
-        else -> money.format(t.inHand)
+        else -> money.format((t.inHand ?: 0.0) - out)
     }
     Box(
         Modifier.at(15f, 145f).size(180.dp, 54.dp).combinedClickable(
@@ -79,7 +80,7 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
         ),
     ) {
         BookCoin(Modifier.at(4f, 4f))
-        MText(inHandLabel(t, now.toLocalDateTime()), 15.5f, Book.Sub, Modifier.at(62f, 5f), lineHeight = 18f, shadow = BookShadow)
+        MText(inHandLabel(t, now.toLocalDateTime(), out), 15.5f, Book.Sub, Modifier.at(62f, 5f), lineHeight = 18f, shadow = BookShadow)
         MText(
             total, if (counted) 19f else 17f, Book.Ink, Modifier.at(62f, 24f).width(112.dp), lineHeight = 26f,
             shadow = BookShadow, font = if (counted) Medieval.Cinzel else Medieval.FellEnglish, bold = counted,
@@ -107,13 +108,22 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
     }
 }
 
-/** "In hand", or the day (or time) the numbers are from when the last check failed or is over a day old. */
-internal fun inHandLabel(t: TreasuryState, now: LocalDateTime): String {
+/**
+ * "In hand"; "As of" the day (or time) the numbers are from when the last check failed, is over a day old, or the bank
+ * itself has not given SimpleFIN a balance for over 30 hours; "After bills" when paid bills ([out]) are taken off.
+ */
+internal fun inHandLabel(t: TreasuryState, now: LocalDateTime, out: Double = 0.0): String {
     if (t.updated <= 0L || t.inHand == null) return "In hand"
-    val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(t.updated), ZoneId.systemDefault())
-    if (t.error == null && at.isAfter(now.minusDays(1))) return "In hand"
+    val checked = LocalDateTime.ofInstant(Instant.ofEpochMilli(t.updated), ZoneId.systemDefault())
+    val bank = t.bankAsOf.takeIf { it > 0 }?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) }
+    val at = when {
+        t.error != null || !checked.isAfter(now.minusDays(1)) -> minOf(checked, bank ?: checked)
+        bank != null && !bank.isAfter(now.minusHours(30)) -> bank
+        else -> return if (out > 0.005) "After bills" else "In hand"
+    }
     val sameDay = at.toLocalDate() == now.toLocalDate()
-    return "As of " + at.format(DateTimeFormatter.ofPattern(if (sameDay) "h:mm a" else "MMM d", Locale.US))
+    val day = at.format(DateTimeFormatter.ofPattern(if (sameDay) "h:mm a" else "MMM d", Locale.US))
+    return if (out > 0.005) "$day, after bills" else "As of $day"
 }
 
 /**
@@ -128,7 +138,7 @@ internal fun TreasuryPanel() {
     remember { TreasuryData.load(context) }
     val t by TreasuryData.state.collectAsState()
     var revealed by remember { mutableStateOf(false) }
-    // every time Home comes back to the front (the data itself decides whether 6 hours have passed)
+    // every time Home comes back to the front (the data itself decides whether 2 hours have passed)
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { TreasuryData.refresh(context) } }
     LaunchedEffect(revealed) {

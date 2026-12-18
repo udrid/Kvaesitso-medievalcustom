@@ -68,3 +68,8 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
 - Seen on the phone with build 40: Home pressed after typing in the search layer landed on the old search page in most tries. The hidden
   bar took the cursor when the layer's field went away. Fixed after build 40 (`searchBarCanFocus`, `HiddenBarFocusTest`, 161 tests pass);
   NOT yet seen on the phone, and needs the final check before a push.
+- Treasury accuracy (owner 2026-12-18, the bank number stayed the same for two days): each account's SimpleFIN `balance-date` is kept;
+  Home says "As of <day>" when the bank itself has not been read for 30 hours. All SimpleFIN error messages are kept and shown in the
+  accounts window with a line on signing in again. Bills paid (list `paidOn` + new `paidAmount`, or a mark with an exact amount)
+  come off "In hand" (label "After bills") until the bank's transactions name them, for at most 10 days (`goingOut`, `TreasuryAccuracyTest`).
+  NOT verified on the phone or with the real SimpleFIN answer.

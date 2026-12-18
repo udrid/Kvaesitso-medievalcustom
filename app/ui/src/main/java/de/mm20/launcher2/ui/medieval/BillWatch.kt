@@ -106,6 +106,55 @@ internal fun creditFor(bills: List<Bill>, payments: List<BillPayment>, sign: Pay
         ?.let { (b, due) -> BillPayment(b.name, due.toString(), sign.on.toString(), sign.how) }
 }
 
+/** How long a paid bill may take to leave the bank before it no longer counts as going out (bank drafts take 1 to 5 days). */
+private const val OutDays = 10L
+
+/** A bank payment counts for a paid bill from this many days before the day it was paid (the bank's date can be earlier). */
+private const val OutSlackDays = 3L
+
+/** What a bill's last payment was: the amount paid when the list gives it, else the bill's exact amount. */
+private fun paidAmount(b: Bill): Double? = b.paidAmount ?: b.amount?.takeIf { !b.about }
+
+/**
+ * The bills the bank's payments show, with the day. Only names and days are kept, not the bank's words. A payment counts
+ * when it names the bill (and, if both amounts are known, is within a quarter of it), or when it is the paid amount to the
+ * cent whatever the bank calls the payee: money the bank has already taken must never come off "In hand" a second time.
+ */
+internal fun bankSeen(bills: List<Bill>, signs: List<PaymentSign>): List<BankSeen> = signs.flatMap { s ->
+    bills.filter { b ->
+        val paid = paidAmount(b)
+        val amount = s.amount
+        val byName = namesBill(b, s.words) && (paid == null || amount == null || amount in paid * 0.75..paid * 1.25)
+        byName || (paid != null && amount != null && abs(amount - paid) < 0.005)
+    }.map { BankSeen(it.name, s.on.toString()) }
+}.distinct()
+
+/** A bill that is paid but that the bank has not taken yet: it still comes off the money in hand. */
+internal class GoingOut(val name: String, val amount: Double, val on: LocalDate)
+
+/**
+ * Paid bills the bank has not shown yet (T26, owner 2026-12-18: "make that tool a bit more accurate"). A payment counts with
+ * the amount paid when the list gives it, else the bill's exact amount (an estimate is not a payment). Nothing before the
+ * first bank check that looked ([seen] null), nothing older than [OutDays], and never the same bill twice.
+ */
+internal fun goingOut(bills: List<Bill>, payments: List<BillPayment>, seen: List<BankSeen>?, today: LocalDate): List<GoingOut> {
+    if (seen == null) return emptyList()
+    val fromList = bills.mapNotNull { b ->
+        val on = b.paidOn?.let(::day) ?: return@mapNotNull null
+        GoingOut(b.name, b.paidAmount ?: return@mapNotNull null, on)
+    }
+    val marked = payments.filter { !it.undone && it.how != BankHow }.mapNotNull { p ->
+        val b = bills.firstOrNull { it.name == p.name } ?: return@mapNotNull null
+        val amount = b.amount?.takeIf { !b.about } ?: return@mapNotNull null
+        GoingOut(b.name, amount, day(p.on) ?: return@mapNotNull null)
+    }
+    return (fromList + marked).filter { it.on in today.minusDays(OutDays)..today }
+        .filter { g -> seen.none { it.name == g.name && (day(it.on) ?: LocalDate.MIN) >= g.on.minusDays(OutSlackDays) } }
+        .distinctBy { it.name }
+}
+
+internal const val BankHow = "Seen at your bank"
+
 internal object BillWatch {
     private var started = false
     private val seen = LinkedHashSet<String>()
