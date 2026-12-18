@@ -128,7 +128,8 @@ object BillStore {
                 if (o.isNull("paidOn")) null else o.getString("paidOn").also { LocalDate.parse(it) },
                 if (o.isNull("paidAmount")) null else o.getDouble("paidAmount").takeIf { it.isFinite() && it > 0 },
                 // only a plain https address, so a list can never make a tap run something else
-                o.optString("payUrl").trim().takeIf { it.startsWith("https://") && it.length <= 300 && it.none(Char::isWhitespace) },
+                o.optString("payUrl").trim().takeIf { it.startsWith("https://") && it.length <= 300 && it.none(Char::isWhitespace) &&
+                    it.removePrefix("https://").substringBefore("/").let { host -> host.contains(".") && "@" !in host } },
                 o.optString("payApp").trim().takeIf { Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+").matches(it) },
             )
         }

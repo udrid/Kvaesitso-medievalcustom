@@ -142,7 +142,7 @@ internal fun Ledger(vm: MedievalHomeVM) {
     var showBills by remember { mutableStateOf(false) }
     if (showBills) BillsDialog(bills, payments, today) { showBills = false }
     val count = if (LocalLandscape.current) 4 else 2
-    val upcoming = remember(vm.events, bills, payments, today, now / 60_000L) {
+    val upcoming = remember(vm.events, bills, payments, today, count, now / 60_000L) {
         vm.events.filter { it.endTime >= now }
             .filterNot { reminderPaid(bills, payments, it.label + " " + it.description.orEmpty(), eventDay(it), today) }
             .take(count)
