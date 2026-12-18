@@ -155,6 +155,26 @@ internal fun goingOut(bills: List<Bill>, payments: List<BillPayment>, seen: List
 
 internal const val BankHow = "Seen at your bank"
 
+/** Words that make a calendar entry a reminder to pay, not just any entry that names the company. */
+private val PayWords = listOf("pay", "payment", "bill", "due", "autopay")
+
+/** The bill a calendar reminder ("Pay OG&E", "Water bill due") is about, or null. */
+internal fun billOfReminder(bills: List<Bill>, text: String): Bill? {
+    val t = plainWords(text)
+    if (PayWords.none { " $it " in t }) return null
+    return bills.firstOrNull { namesBill(it, text) || plainWords(it.name).let { n -> n.isNotBlank() && n in t } }
+}
+
+/**
+ * True when a calendar reminder to pay is already done (T26, owner 2026-12-18: the ledger still showed a bill he had
+ * paid): its bill was paid in the [LateDays] days before the reminder's day, or since.
+ */
+internal fun reminderPaid(bills: List<Bill>, payments: List<BillPayment>, text: String, day: LocalDate, today: LocalDate): Boolean {
+    val bill = billOfReminder(bills, text) ?: return false
+    val paid = listOfNotNull(bill.paidOn?.let(::day)) + payments.filter { !it.undone && it.name == bill.name }.mapNotNull { day(it.on) }
+    return paid.any { it >= day.minusDays(LateDays) && it <= maxOf(day, today) }
+}
+
 internal object BillWatch {
     private var started = false
     private val seen = LinkedHashSet<String>()

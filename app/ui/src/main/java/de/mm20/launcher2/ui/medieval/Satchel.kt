@@ -291,11 +291,12 @@ private fun rememberWaiting(vm: MedievalHomeVM, dispatches: List<Notification>, 
             billsAhead(bills, today, payments).filter { it.day <= today.plusDays(7) }.take(2).forEach {
                 add(Waiting("Bill", "${it.bill.name}${if (it.bill.name.endsWith("renews")) "" else " is due"} ${dueWhen(it.day, today)}", urgent = it.day <= today.plusDays(1)) { showBills = true })
             }
-            events.firstOrNull { it.endTime >= now && (it.startTime ?: it.endTime) < now + 48 * 3_600_000L }?.let { e ->
-                val at = e.startTime ?: e.endTime
-                add(Waiting(timeLabel(context, e).ifEmpty { "Event" }, e.label) {
-                    launchSafely(context, Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/$at")), "the calendar")
-                })
+            events.firstOrNull {
+                it.endTime >= now && (it.startTime ?: it.endTime) < now + 48 * 3_600_000L &&
+                    !reminderPaid(bills, payments, it.label + " " + it.description.orEmpty(), eventDay(it), today)
+            }?.let { e ->
+                val isBill = billOfReminder(bills, e.label + " " + e.description.orEmpty()) != null
+                add(Waiting(timeLabel(context, e).ifEmpty { "Event" }, e.label) { if (isBill) showBills = true else openEvent(context, e) })
             }
             nextWeather(hourly, now)?.let { (sky, at) ->
                 val what = when (sky) {

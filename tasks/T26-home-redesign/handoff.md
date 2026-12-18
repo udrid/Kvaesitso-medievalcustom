@@ -73,3 +73,6 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
   accounts window with a line on signing in again. Bills paid (list `paidOn` + new `paidAmount`, or a mark with an exact amount)
   come off "In hand" (label "After bills") until the bank's transactions name them, for at most 10 days (`goingOut`, `TreasuryAccuracyTest`).
   NOT verified on the phone or with the real SimpleFIN answer.
+- Ledger (owner 2026-12-18: it showed a paid bill and nothing could be tapped): calendar reminders to pay a bill that is paid are left out
+  (`reminderPaid`, `LedgerRemindersTest`); a line opens its event (bill reminders open the bills list), the heading and "Nothing ahead"
+  open the calendar at today. The same in "Waiting on you". NOT verified on the phone.

@@ -23,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.net.Uri
+import de.mm20.launcher2.oraclebridge.BillStore
 import de.mm20.launcher2.permissions.PermissionGroup
 import de.mm20.launcher2.search.CalendarEvent
 import java.time.Instant
@@ -107,13 +110,43 @@ private fun BookLedgerRow(time: String, title: String, pulse: State<Float>? = nu
     }
 }
 
-/** Today's Ledger: the next two calendar events. */
+internal fun eventDay(e: CalendarEvent): LocalDate =
+    Instant.ofEpochMilli(e.startTime ?: e.endTime).atZone(ZoneId.systemDefault()).toLocalDate()
+
+/** Opens the calendar at [at] (ms), the day view every calendar app understands. */
+internal fun openCalendarAt(context: android.content.Context, at: Long) =
+    launchSafely(context, Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/$at")), "the calendar")
+
+/** Opens the event itself in the calendar app, else the calendar on its day. */
+internal fun openEvent(context: android.content.Context, e: CalendarEvent) {
+    val opened = try { e.launch(context, null) } catch (x: Exception) {
+        android.util.Log.e("medieval", "ledger: could not open the event (${x.javaClass.simpleName})"); false
+    }
+    if (!opened) openCalendarAt(context, e.startTime ?: e.endTime)
+}
+
+/**
+ * Today's Ledger: the next calendar events (T26, owner 2026-12-18: "every word every link everything should be functional").
+ * A reminder to pay a bill that is already paid is left out. A tap on a line opens its event, or for a bill reminder the
+ * list of bills; a tap on the heading opens the calendar at today.
+ */
 @Composable
 internal fun Ledger(vm: MedievalHomeVM) {
     val context = LocalContext.current
     val hasPermission by vm.hasCalendarPermission.collectAsState()
     val now = System.currentTimeMillis()
-    val upcoming = vm.events.filter { it.endTime >= now }.take(if (LocalLandscape.current) 4 else 2)
+    remember(context) { BillStore.load(context) }
+    val bills by BillStore.bills.collectAsState()
+    val payments by BillStore.payments.collectAsState()
+    val today = LocalDate.now()
+    var showBills by remember { mutableStateOf(false) }
+    if (showBills) BillsDialog(bills, payments, today) { showBills = false }
+    val upcoming = vm.events.filter { it.endTime >= now }
+        .filterNot { reminderPaid(bills, payments, it.label + " " + it.description.orEmpty(), eventDay(it), today) }
+        .take(if (LocalLandscape.current) 4 else 2)
+    val open: (CalendarEvent) -> Unit = { e ->
+        if (billOfReminder(bills, e.label + " " + e.description.orEmpty()) != null) showBills = true else openEvent(context, e)
+    }
 
     // T9: while Home is on screen, check every 30 s for an event starting within 15 minutes; each event pulses once
     val motion = LocalMotion.current
@@ -139,7 +172,7 @@ internal fun Ledger(vm: MedievalHomeVM) {
     }
 
     if (!LocalLandscape.current) {
-        BookHeading("Today's ledger", Modifier.at(36f, 504f))
+        BookHeading("Today's ledger", Modifier.at(36f, 504f).clickable { openCalendarAt(context, System.currentTimeMillis()) })
         Column(Modifier.at(36f, 536f).width(318.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when {
                 hasPermission == false -> BookLedgerRow("", "Tap to show your calendar") {
@@ -147,9 +180,9 @@ internal fun Ledger(vm: MedievalHomeVM) {
                         vm.permissionsManager.requestPermission(it, PermissionGroup.Calendar)
                     }
                 }
-                upcoming.isEmpty() -> BookLedgerRow("", "Nothing ahead")
+                upcoming.isEmpty() -> BookLedgerRow("", "Nothing ahead") { openCalendarAt(context, System.currentTimeMillis()) }
                 else -> upcoming.forEach { e ->
-                    BookLedgerRow(timeLabel(context, e), e.label, if (e.key == pulseKey) pulse else null)
+                    BookLedgerRow(timeLabel(context, e), e.label, if (e.key == pulseKey) pulse else null) { open(e) }
                 }
             }
         }
@@ -171,10 +204,11 @@ internal fun Ledger(vm: MedievalHomeVM) {
                     },
                 )
 
-                upcoming.isEmpty() -> LedgerRow("", "No tidings", first = false)
+                upcoming.isEmpty() -> LedgerRow("", "No tidings", first = false, onClick = { openCalendarAt(context, System.currentTimeMillis()) })
                 else -> upcoming.forEachIndexed { i, e ->
                     LedgerRow(
                         timeLabel(context, e), e.label, first = i == 0,
+                        onClick = { open(e) },
                         pulse = if (e.key == pulseKey) pulse else null,
                     )
                 }
