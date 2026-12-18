@@ -162,17 +162,30 @@ private val PayWords = listOf("pay", "payment", "bill", "due", "autopay")
 internal fun billOfReminder(bills: List<Bill>, text: String): Bill? {
     val t = plainWords(text)
     if (PayWords.none { " $it " in t }) return null
-    return bills.firstOrNull { namesBill(it, text) || plainWords(it.name).let { n -> n.isNotBlank() && n in t } }
+    return bills.firstOrNull { namesBill(it, text) }
 }
 
 /**
  * True when a calendar reminder to pay is already done (T26, owner 2026-12-18: the ledger still showed a bill he had
- * paid): its bill was paid in the [LateDays] days before the reminder's day, or since.
+ * paid): its bill was paid in the [ReminderDays] days before the reminder's day, or since. Short, so a bill paid late does
+ * not hide next month's reminder.
  */
 internal fun reminderPaid(bills: List<Bill>, payments: List<BillPayment>, text: String, day: LocalDate, today: LocalDate): Boolean {
     val bill = billOfReminder(bills, text) ?: return false
     val paid = listOfNotNull(bill.paidOn?.let(::day)) + payments.filter { !it.undone && it.name == bill.name }.mapNotNull { day(it.on) }
-    return paid.any { it >= day.minusDays(LateDays) && it <= maxOf(day, today) }
+    return paid.any { it >= day.minusDays(ReminderDays) && it <= maxOf(day, today) }
+}
+
+private const val ReminderDays = 10L
+
+/** Where a bill is paid: the company's app when it is on the phone, else its web page. False when the list gives neither. */
+internal fun openBillPay(context: Context, bill: Bill): Boolean {
+    bill.payApp?.let { pkg ->
+        context.packageManager.getLaunchIntentForPackage(pkg)?.let { launchSafely(context, it, bill.name); return true }
+    }
+    val url = bill.payUrl ?: return false
+    launchSafely(context, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)), bill.name)
+    return true
 }
 
 internal object BillWatch {

@@ -286,17 +286,19 @@ private fun rememberWaiting(vm: MedievalHomeVM, dispatches: List<Notification>, 
         val now = System.currentTimeMillis()
         buildList {
             billsMissed(bills, today, payments).take(1).forEach {
-                add(Waiting("Bill", "No payment seen for ${it.bill.name}", urgent = true) { showBills = true })
+                add(Waiting("Bill", "No payment seen for ${it.bill.name}", urgent = true) { if (!openBillPay(context, it.bill)) showBills = true })
             }
             billsAhead(bills, today, payments).filter { it.day <= today.plusDays(7) }.take(2).forEach {
-                add(Waiting("Bill", "${it.bill.name}${if (it.bill.name.endsWith("renews")) "" else " is due"} ${dueWhen(it.day, today)}", urgent = it.day <= today.plusDays(1)) { showBills = true })
+                add(Waiting("Bill", "${it.bill.name}${if (it.bill.name.endsWith("renews")) "" else " is due"} ${dueWhen(it.day, today)}", urgent = it.day <= today.plusDays(1)) { if (!openBillPay(context, it.bill)) showBills = true })
             }
             events.firstOrNull {
                 it.endTime >= now && (it.startTime ?: it.endTime) < now + 48 * 3_600_000L &&
                     !reminderPaid(bills, payments, it.label + " " + it.description.orEmpty(), eventDay(it), today)
             }?.let { e ->
-                val isBill = billOfReminder(bills, e.label + " " + e.description.orEmpty()) != null
-                add(Waiting(timeLabel(context, e).ifEmpty { "Event" }, e.label) { if (isBill) showBills = true else openEvent(context, e) })
+                val bill = billOfReminder(bills, e.label + " " + e.description.orEmpty())
+                add(Waiting(timeLabel(context, e).ifEmpty { "Event" }, e.label) {
+                    if (bill == null) openEvent(context, e) else if (!openBillPay(context, bill)) showBills = true
+                })
             }
             nextWeather(hourly, now)?.let { (sky, at) ->
                 val what = when (sky) {

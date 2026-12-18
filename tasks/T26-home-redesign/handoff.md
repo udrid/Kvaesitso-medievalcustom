@@ -76,3 +76,6 @@ Branch `claude/T26-home-redesign`, cut from `claude/T24-ai-bridge` (86794fa36). 
 - Ledger (owner 2026-12-18: it showed a paid bill and nothing could be tapped): calendar reminders to pay a bill that is paid are left out
   (`reminderPaid`, `LedgerRemindersTest`); a line opens its event (bill reminders open the bills list), the heading and "Nothing ahead"
   open the calendar at today. The same in "Waiting on you". NOT verified on the phone.
+- Owner 2026-12-18: a tap must open the real thing, not another launcher menu. Bills get `payUrl` (https only) and `payApp`
+  (package); a bill tap (Next due, Waiting on you, a bill reminder in the ledger) opens the company's app or pay page, the bills list only
+  when the list has neither (long press on Next due still opens the list). Reminder matching needs the bill's `also` names; 10-day window.

@@ -23,12 +23,18 @@ class LedgerRemindersTest {
         assertFalse(reminderPaid(bills, emptyList(), "Pay Example Water bill", today, today))
 
     @Test fun aMarkCountsAndAnUndoneOneDoesNot() {
-        assertTrue(reminderPaid(bills, listOf(BillPayment("Water", "2026-12-19", "2026-12-17", "Marked by you")), "Water bill due", today, today))
-        assertFalse(reminderPaid(bills, listOf(BillPayment("Water", "2026-12-19", "2026-12-17", "Marked by you", undone = true)), "Water bill due", today, today))
+        assertTrue(reminderPaid(bills, listOf(BillPayment("Water", "2026-12-19", "2026-12-17", "Marked by you")), "Example Water bill due", today, today))
+        assertFalse(reminderPaid(bills, listOf(BillPayment("Water", "2026-12-19", "2026-12-17", "Marked by you", undone = true)), "Example Water bill due", today, today))
     }
 
     @Test fun lastMonthsPaymentDoesNotCloseNextMonthsReminder() =
         assertFalse(reminderPaid(bills, emptyList(), "Pay Example Power", LocalDate.of(2027, 1, 24), LocalDate.of(2027, 1, 20)))
+
+    @Test fun aBillPaidLateDoesNotHideNextMonthsReminder() =
+        assertFalse(reminderPaid(bills, listOf(BillPayment("Water", "2026-12-05", "2026-12-20", "Marked by you")), "Pay Example Water", LocalDate.of(2027, 1, 5), LocalDate.of(2027, 1, 3)))
+
+    @Test fun aBillsPlainNameAloneIsNotEnough() =
+        assertNull(billOfReminder(listOf(Bill("Rent", 900.0, false, "2027-01-01", true, listOf("Example Homes"))), "Rent a car, due back Friday"))
 
     @Test fun anEntryThatOnlyNamesTheCompanyIsNotAReminder() {
         assertNull(billOfReminder(bills, "Call Example Power about the outage"))

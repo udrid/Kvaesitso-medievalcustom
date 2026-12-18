@@ -141,11 +141,16 @@ internal fun Ledger(vm: MedievalHomeVM) {
     val today = LocalDate.now()
     var showBills by remember { mutableStateOf(false) }
     if (showBills) BillsDialog(bills, payments, today) { showBills = false }
-    val upcoming = vm.events.filter { it.endTime >= now }
-        .filterNot { reminderPaid(bills, payments, it.label + " " + it.description.orEmpty(), eventDay(it), today) }
-        .take(if (LocalLandscape.current) 4 else 2)
+    val count = if (LocalLandscape.current) 4 else 2
+    val upcoming = remember(vm.events, bills, payments, today, now / 60_000L) {
+        vm.events.filter { it.endTime >= now }
+            .filterNot { reminderPaid(bills, payments, it.label + " " + it.description.orEmpty(), eventDay(it), today) }
+            .take(count)
+    }
+    // a bill reminder opens where the bill is paid; any other line its event
     val open: (CalendarEvent) -> Unit = { e ->
-        if (billOfReminder(bills, e.label + " " + e.description.orEmpty()) != null) showBills = true else openEvent(context, e)
+        val bill = billOfReminder(bills, e.label + " " + e.description.orEmpty())
+        if (bill == null) openEvent(context, e) else if (!openBillPay(context, bill)) showBills = true
     }
 
     // T9: while Home is on screen, check every 30 s for an event starting within 15 minutes; each event pulses once
@@ -172,7 +177,7 @@ internal fun Ledger(vm: MedievalHomeVM) {
     }
 
     if (!LocalLandscape.current) {
-        BookHeading("Today's ledger", Modifier.at(36f, 504f).clickable { openCalendarAt(context, System.currentTimeMillis()) })
+        BookHeading("Today's ledger", Modifier.at(36f, 504f).clickable(onClickLabel = "Open the calendar") { openCalendarAt(context, System.currentTimeMillis()) })
         Column(Modifier.at(36f, 536f).width(318.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when {
                 hasPermission == false -> BookLedgerRow("", "Tap to show your calendar") {

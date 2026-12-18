@@ -12,11 +12,13 @@ import java.time.LocalDate
  * One bill: [due] is an ISO date (yyyy-MM-dd); [monthly] bills come back on the same day every month.
  * [also] are the names its payments go by in notices and at the bank (then the plain [name] does not count, so a
  * bill called "Water" is not matched by the word water). [paidOn] is the last payment known when the list was made,
- * [paidAmount] what it was (it can differ from the estimate for the next one).
+ * [paidAmount] what it was (it can differ from the estimate for the next one). A tap on the bill opens [payApp] (a package
+ * name) when it is installed, else [payUrl] (https only): the company's own page where it is paid.
  */
 data class Bill(
     val name: String, val amount: Double?, val about: Boolean, val due: String, val monthly: Boolean,
     val also: List<String> = emptyList(), val paidOn: String? = null, val paidAmount: Double? = null,
+    val payUrl: String? = null, val payApp: String? = null,
 )
 
 /**
@@ -106,6 +108,8 @@ object BillStore {
             if (it.also.isNotEmpty()) o.put("also", JSONArray(it.also))
             if (it.paidOn != null) o.put("paidOn", it.paidOn)
             if (it.paidAmount != null) o.put("paidAmount", it.paidAmount)
+            if (it.payUrl != null) o.put("payUrl", it.payUrl)
+            if (it.payApp != null) o.put("payApp", it.payApp)
             arr.put(o)
         }
     }
@@ -123,6 +127,9 @@ object BillStore {
                 o.optJSONArray("also")?.let { a -> (0 until a.length()).map { a.getString(it).trim().take(60) }.filter { it.isNotEmpty() } }.orEmpty(),
                 if (o.isNull("paidOn")) null else o.getString("paidOn").also { LocalDate.parse(it) },
                 if (o.isNull("paidAmount")) null else o.getDouble("paidAmount").takeIf { it.isFinite() && it > 0 },
+                // only a plain https address, so a list can never make a tap run something else
+                o.optString("payUrl").trim().takeIf { it.startsWith("https://") && it.length <= 300 && it.none(Char::isWhitespace) },
+                o.optString("payApp").trim().takeIf { Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+").matches(it) },
             )
         }
     }

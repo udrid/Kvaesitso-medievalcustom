@@ -88,7 +88,11 @@ internal fun BookTreasury(t: TreasuryState, revealed: Boolean, onReveal: () -> U
     }
     due.firstOrNull()?.let { next ->
         Column(
-            Modifier.at(202f, 145f).size(173.dp, 54.dp).clickable { open = "bills" }.padding(end = 6.dp, top = 5.dp),
+            // tap: where this bill is paid; long press: the list of bills
+            Modifier.at(202f, 145f).size(173.dp, 54.dp).combinedClickable(
+                onClick = { if (!openBillPay(context, next.bill)) open = "bills" },
+                onLongClick = { open = "bills" },
+            ).padding(end = 6.dp, top = 5.dp),
             horizontalAlignment = Alignment.End,
         ) {
             MText("Next due, ${dueWhen(next.day, today)}", 15.5f, Book.Sub, lineHeight = 18f, shadow = BookShadow)
